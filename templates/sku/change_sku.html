@@ -156,8 +156,14 @@ select option[value=""]{
                         </div>
                         <div class="col-xl-3 col-md-3">
                             <div class="form-floating mb-3">
+                                <input class="form-control" name="supplier" id="supplier" type="text" placeholder="supplier" value="{{sku.ref_no}}"  />
+                                <label for="inputabb">Supplier</label>
+                            </div>
+                        </div>
+                        <div class="col-xl-3 col-md-3">
+                            <div class="form-floating mb-3">
                                 <input class="form-control" name="ref_no" id="ref_no" type="text" placeholder="Sku Abb" value="{{sku.ref_no}}"  />
-                                <label for="inputabb">Vendor Reference No</label>
+                                <label for="inputabb">Supplier Reference No</label>
                             </div>
                         </div>
                         <div class="col-xl-3 col-md-3">
@@ -437,7 +443,7 @@ select option[value=""]{
 {% endfor %}
 
                         
-                        <div class="col-xl-9 col-md-9">
+                        <div class="col-xl-6 col-md-12">
                             <div class="form-floating mb-3">
                                 <input class="form-control" name="key_words" id="inputSku" type="text" placeholder="Add Key Words" value="{{sku.key_words}}" />
                                 <label for="inputSku">Key Words</label>

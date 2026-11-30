@@ -526,6 +526,7 @@ def View__SKU(request):
                     | Q(style_no__icontains=term)
                     | Q(color__color__icontains=term)
                     | Q(article_type__name__icontains=term)
+                    | Q(supplier__icontains=term)
                 )
 
     # EXPORT
