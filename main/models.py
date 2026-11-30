@@ -1,4 +1,3 @@
-import os
 import time
 from datetime import timedelta
 from io import BytesIO
@@ -31,6 +30,7 @@ class Brand(models.Model):
         blank=True,
         unique=True,
     )
+    meesho_service_id = models.CharField(max_length=30, null=True, blank=True)
 
     def __str__(self):
         return self.name
@@ -618,6 +618,8 @@ BLOUSE_CHOICES = [
 class SKU(models.Model):
     brand = models.ForeignKey(Brand, on_delete=models.PROTECT)
     vendor = models.ForeignKey(Profile, on_delete=models.PROTECT)
+    supplier = models.CharField(max_length=50, null=True, blank=True)
+
     gender = models.ForeignKey(Gender, on_delete=models.PROTECT)
     color = models.ForeignKey(Color, on_delete=models.PROTECT)
     article_type = models.ForeignKey("Article_Type", on_delete=models.PROTECT)
@@ -765,7 +767,6 @@ class SKU(models.Model):
 
             # Write barcode to buffer with options
             code128.write(buffer, options)
-
 
             # Save the new barcode image
             buffer.seek(0)

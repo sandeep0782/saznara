@@ -1,7 +1,7 @@
 from PIL import Image, ImageOps
 import os
 
-root_path = r"/Users/krishna/Downloads/Azure Bloom"
+root_path = r"/Users/krishna/Downloads/untitled folder 6"
 
 image_exts = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif"}
 

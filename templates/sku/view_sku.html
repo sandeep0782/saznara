@@ -518,7 +518,7 @@
                         <th>Edit</th>
                         <th>Barcode</th>
                         <th>Barcode</th>
-
+                        <th>Meesho Stock</th>
                     </tr>
 
                 </thead>
@@ -713,6 +713,28 @@
                             </a>
 
                         </td>
+                        
+                    <td>
+
+                        <form method="POST"
+                            action="{% url 'meesho_stock_zero' i.id %}"
+                            data-meesho-stock-zero
+                            data-sku="{{ i.sku }}"
+                            data-meesho-service="{{ i.brand.meesho_service_id|default:'' }}">
+
+                            {% csrf_token %}
+
+                            <button type="submit"
+                                    class="btn btn-danger btn-sm rounded-pill">
+                                <i class="bi bi-box-seam me-1"></i>
+                                Set 0
+                            </button>
+
+                        </form>
+
+
+                    </td>
+
 
                     </tr>
 

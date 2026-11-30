@@ -5,6 +5,7 @@ from copy import copy
 from datetime import datetime, timedelta
 from io import BytesIO
 from pathlib import Path
+from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 import openpyxl
@@ -3062,7 +3063,7 @@ ALLOWED_EXTENSIONS = {
 }
 
 
-def upload_sku_images(request, id):
+def upload_sku_images(request, sku_id):
 
     sku = get_object_or_404(SKU, id=id)
 
@@ -3158,3 +3159,35 @@ def upload_sku_images(request, id):
     }
 
     return render(request, "bag/sku/upload_images.html", context)
+
+
+from django.contrib.admin.views.decorators import staff_member_required
+from django.views.decorators.http import require_POST
+
+
+@staff_member_required
+@require_POST
+def meesho_stock_zero(request, sku_id):
+    product = get_object_or_404(SKU, id=sku_id)
+
+    meesho_url = meesho_inventory_url(product.sku)
+
+    return render(
+        request,
+        "main/meesho_redirect.html",
+        {
+            "sku": product.sku,
+            "meesho_url": meesho_url,
+        },
+    )
+
+
+MEESHO_SERVICE_ID = "dvlib"
+
+
+def meesho_inventory_url(sku):
+    return (
+        "https://supplier.meesho.com/panel/v3/new/"
+        f"services/{MEESHO_SERVICE_ID}/inventory/search"
+        f"?query={quote(sku, safe='')}&type=product"
+    )
