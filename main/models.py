@@ -748,29 +748,27 @@ class SKU(models.Model):
         super().save(*args, **kwargs)
 
     def generate_barcode(self):
-        """Generate and save barcode image based on the SKU."""
-        if self.ean:  # Ensure SKU exists
-            # Generate barcode using the 'code128' format with added margin for quiet zone
-            code128 = barcode.get("code128", self.ean, writer=ImageWriter())
+        """Generate Code128 barcode using the EAN field."""
 
-            # Set options for margin (quiet zone) and image size
-            options = {
-                "module_width": 0.2,  # Width of the barcode bars (higher = thicker bars)
-                "module_height": 10,  # Height of the barcode (adjust to ensure readability)
-                "font_size": 10,  # Font size of the text below the barcode (optional)
-                "text_distance": 5,  # Distance between the barcode and the text
-                "quiet_zone": 0,  # Quiet zone (space around the barcode, set to 10)
-            }
+        if not self.ean:
+            return
 
-            # Create a buffer to hold the barcode image
-            buffer = BytesIO()
+        code128 = barcode.get("code128", str(self.ean), writer=ImageWriter())
 
-            # Write barcode to buffer with options
-            code128.write(buffer, options)
+        options = {
+            "module_width": 0.2,
+            "module_height": 10,
+            "font_size": 10,
+            "text_distance": 3,
+            "quiet_zone": 2.5,
+            "write_text": True,
+        }
 
-            # Save the new barcode image
-            buffer.seek(0)
-            self.barcode_image.save(f"{self.ean}.png", File(buffer), save=False)
+        buffer = BytesIO()
+        code128.write(buffer, options)
+        buffer.seek(0)
+
+        self.barcode_image.save(f"{self.ean}.png", File(buffer), save=False)
 
 
 class VMS(models.Model):

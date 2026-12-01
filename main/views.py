@@ -810,7 +810,7 @@ def Delete__SKU(request, pid):
 @login_required
 def Print__SKU(request, pid):
     sku = SKU.objects.get(id=pid)  # Fetch the SKU object
-    if len(sku.sku) < 18:
+    if len(sku.sku) < 1:
         messages.warning(
             request,
             "SKU code is not in a proper format, hence barcode cannot be printed",
@@ -834,7 +834,7 @@ def Print__SKU(request, pid):
 @login_required
 def Print__Barcode(request, pid):
     sku = SKU.objects.get(id=pid)  # Fetch the SKU object
-    if len(sku.sku) < 18:
+    if len(sku.sku) < 1:
         messages.warning(
             request,
             "SKU code is not in a proper format, hence barcode cannot be printed",

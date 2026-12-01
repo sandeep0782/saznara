@@ -1,102 +1,498 @@
-
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Barcode Printing | SAZNARA</title>
 
     <style>
-        @media print {
-            @page {
-                size: 7.62cm 5.08cm; /* 3 inch wide, 2 inch tall */
-                margin: 0;
-            }
+      :root {
+        --ink: #20252d;
+        --muted: #818895;
+        --border: #e8eaf0;
+      }
 
-            body {
-                margin: 0;
-                background-color: white;
-            }
+      * {
+        box-sizing: border-box;
+      }
 
-            .price-sticker {
-                width: 7.62cm;
-                height: 4.48cm; /* 5.08cm total page height - 0.3cm top + bottom padding */
-                padding: 0.3cm;
-                box-sizing: border-box;
-                font-size: 11px;
-                display: flex;
-                flex-direction: column;
-                justify-content: center;
-                align-items: center;
-                overflow: hidden;
-                page-break-inside: avoid;
-            }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        min-height: 100%;
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+        color: var(--ink);
+      }
 
-            .barcode {
-                text-align: center;
-                width: 100%;
-            }
+      body {
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        background: #f5f6f9;
+      }
 
-            .barcode img {
-                width: 100%;
-                height: auto;
-                max-height: 3cm;
-            }
+      /* FULL WIDTH HEADER */
 
-            button {
-                display: none; /* Hide buttons during print */
-                
-            }
+      .header {
+        width: 100%;
+        height: 68px;
+        flex-shrink: 0;
+        padding: 0 32px;
+        background: white;
+        border-bottom: 1px solid var(--border);
+
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .brand-icon {
+        width: 38px;
+        height: 38px;
+        background: var(--ink);
+        color: white;
+        border-radius: 10px;
+        display: grid;
+        place-items: center;
+        font-size: 22px;
+      }
+
+      .brand h1 {
+        font-size: 17px;
+        margin: 0;
+        font-weight: 700;
+      }
+
+      .brand p {
+        margin: 3px 0 0;
+        color: var(--muted);
+        font-size: 11px;
+      }
+
+      .back-btn {
+        background: white;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 10px 16px;
+        cursor: pointer;
+        font-size: 13px;
+      }
+
+      /* FULL WIDTH TOOLBAR */
+
+      .toolbar {
+        width: 100%;
+        padding: 16px 32px;
+        background: white;
+        border-bottom: 1px solid var(--border);
+
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+        flex-wrap: wrap;
+      }
+
+      .product-info small {
+        display: block;
+        color: var(--muted);
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 1px;
+        margin-bottom: 5px;
+      }
+
+      .product-info strong {
+        font-size: 15px;
+      }
+
+      .actions {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+      }
+
+      .actions select {
+        height: 42px;
+        padding: 0 15px;
+        border: 1px solid var(--border);
+        border-radius: 9px;
+        background: white;
+        font-size: 13px;
+        cursor: pointer;
+      }
+
+      .print-btn {
+        height: 42px;
+        padding: 0 24px;
+        background: var(--ink);
+        border: none;
+        border-radius: 9px;
+        color: white;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .print-btn:hover:not(:disabled) {
+        background: #414752;
+      }
+
+      .print-btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+
+      /* FULL PAGE PREVIEW WORKSPACE */
+
+      .workspace {
+        width: 100%;
+        flex: 1;
+        min-height: 0;
+
+        display: flex;
+        flex-direction: column;
+      }
+
+      .preview-top {
+        padding: 18px 32px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .preview-top h2 {
+        margin: 0;
+        font-size: 14px;
+        font-weight: 650;
+      }
+
+      .preview-top span {
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      .preview-stage {
+        flex: 1;
+        min-height: 0;
+        width: 100%;
+
+        background: #edf0f5;
+
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+
+        padding: 28px 20px 40px;
+        overflow: auto;
+      }
+
+      /* ACTUAL 4 x 6 PAPER */
+
+      .page {
+        width: 4in;
+        height: 6in;
+        flex: 0 0 auto;
+        padding: 2mm;
+        background: white;
+
+        display: flex;
+        flex-direction: column;
+
+        box-shadow:
+          0 3px 8px rgba(0, 0, 0, 0.04),
+          0 18px 48px rgba(0, 0, 0, 0.13);
+      }
+
+      .label-item {
+        width: 100%;
+        flex: 1;
+        min-height: 0;
+
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 1mm;
+        overflow: hidden;
+      }
+
+      .label-item:not(:last-child) {
+        border-bottom: 1px dashed #dce1e8;
+      }
+
+      .barcode-svg {
+        display: block;
+        width: auto;
+        max-width: none;
+        height: auto;
+      }
+
+      .sku-text {
+        margin: 0;
+        font-family: Arial, sans-serif;
+        font-size: 11px;
+        font-weight: 700;
+        text-align: center;
+        color: #000;
+      }
+
+      #error {
+        margin: 0;
+        padding: 0 32px;
+        color: #b91c1c;
+        font-size: 12px;
+      }
+
+      .footer {
+        width: 100%;
+        padding: 12px 32px;
+        background: white;
+        border-top: 1px solid var(--border);
+        text-align: center;
+        color: var(--muted);
+        font-size: 11px;
+      }
+
+      /* MOBILE */
+
+      @media (max-width: 650px) {
+        .header {
+          padding: 0 16px;
         }
 
-        /* On-screen styling */
-        .price-sticker {
-            box-shadow: 0 0 5px rgba(0,0,0,0.2);
-            margin: 20px auto;
+        .toolbar {
+          padding: 16px;
         }
 
-        .barcode img {
-            width: 100%;
-            height: auto;
+        .actions {
+          width: 100%;
         }
 
-        .action-buttons {
-
-            display: flex;
-            gap: 10px;
+        .print-btn {
+          flex: 1;
         }
 
-        .action-buttons button {
-            margin-top: 20px;
-            padding: 8px 12px;
-            background-color: #007bff;
-            color: white;
-            border: none;
-            border-radius: 4px;
-            cursor: pointer;
-            font-size: 14px;
-            width: 200px;
-            align-items: center;
+        .preview-top {
+          padding: 16px;
         }
 
-        .action-buttons button:hover {
-            background-color: #0056b3;
+        .preview-stage {
+          justify-content: flex-start;
+          padding: 16px;
         }
+      }
+
+      /* THERMAL PRINT */
+
+      @media print {
+        @page {
+          size: 4in 6in;
+          margin: 0;
+        }
+
+        html,
+        body {
+          width: 4in;
+          height: 6in;
+          min-height: 0;
+          margin: 0;
+          padding: 0;
+          background: white;
+          display: block;
+        }
+
+        .header,
+        .toolbar,
+        .preview-top,
+        .footer,
+        #error {
+          display: none !important;
+        }
+
+        .workspace,
+        .preview-stage {
+          display: block;
+          width: 4in;
+          height: 6in;
+          margin: 0;
+          padding: 0;
+          background: white;
+          overflow: visible;
+        }
+
+        .page {
+          width: 4in;
+          height: 6in;
+          margin: 0;
+          padding: 2mm;
+          box-shadow: none;
+          break-inside: avoid;
+          page-break-inside: avoid;
+        }
+
+        .label-item:not(:last-child) {
+          border-bottom: none;
+        }
+      }
     </style>
-</head>
+  </head>
 
-<body>
-    <div class="action-buttons">
-        <button onclick="window.history.back()">Back</button>
-        <button onclick="window.print()">Print</button>
-    </div>
-
-
-    <div class="price-sticker">
-        <div class="barcode">
-            {% if sku.barcode_image %}
-                <img src="{{ sku.barcode_image.url }}" alt="Barcode" />
-            {% else %}
-                <p>No barcode available.</p>
-            {% endif %}
-        </div>
+  <body>
+    <header class="header">
+      <div class="brand">
+        <div class="brand-icon">▥</div>
         <div>
-            <p>{{ sku.name }}</p>
+          <h1>SAZNARA</h1>
+          <p>Barcode Printing</p>
         </div>
-    </div>
-</body>
+      </div>
 
+      <button class="back-btn" onclick="history.back()">← Back</button>
+    </header>
+
+    <div class="toolbar">
+      <div class="product-info">
+        <small>PRODUCT SKU</small>
+        <strong>{{ sku.sku }}</strong>
+      </div>
+
+      <div class="actions">
+        <select
+          id="copies"
+          aria-label="Barcodes per sheet"
+          onchange="generateBarcodes()"
+        >
+          <option value="4">4 Barcodes</option>
+          <option value="5" selected>5 Barcodes</option>
+        </select>
+
+        <button
+          class="print-btn"
+          id="printBtn"
+          onclick="printBarcodes()"
+          disabled
+        >
+          Print Barcodes
+        </button>
+      </div>
+    </div>
+
+    <p id="error" role="alert"></p>
+
+    <main class="workspace">
+      <div class="preview-top">
+        <h2>Print Preview</h2>
+        <span>4 × 6 inches · CODE128</span>
+      </div>
+
+      <div class="preview-stage">
+        <div class="page" id="printPage"></div>
+      </div>
+    </main>
+
+    <div class="footer">TSC TE244 · 203 DPI · Print at 100% Scale</div>
+
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+
+    <script>
+      const skuValue = "{{ sku.sku|default_if_none:''|escapejs }}";
+
+      let barcodeReady = false;
+
+      function generateBarcodes() {
+        const page = document.getElementById("printPage");
+        const error = document.getElementById("error");
+        const printBtn = document.getElementById("printBtn");
+
+        const copies = Number(document.getElementById("copies").value);
+
+        barcodeReady = false;
+        printBtn.disabled = true;
+        error.textContent = "";
+        page.innerHTML = "";
+
+        if (!skuValue.trim()) {
+          error.textContent = "SKU is empty.";
+          return;
+        }
+
+        if (typeof JsBarcode === "undefined") {
+          error.textContent = "Barcode library failed to load.";
+          return;
+        }
+
+        for (let i = 0; i < copies; i++) {
+          const item = document.createElement("div");
+          item.className = "label-item";
+
+          const svg = document.createElementNS(
+            "http://www.w3.org/2000/svg",
+            "svg",
+          );
+          svg.classList.add("barcode-svg");
+
+          const skuText = document.createElement("p");
+          skuText.className = "sku-text";
+          skuText.textContent = skuValue;
+
+          item.appendChild(svg);
+          item.appendChild(skuText);
+          page.appendChild(item);
+
+          try {
+            JsBarcode(svg, skuValue, {
+              format: "CODE128",
+              width: 1.5,
+              height: 48,
+              displayValue: false,
+              marginLeft: 12,
+              marginRight: 12,
+              marginTop: 3,
+              marginBottom: 3,
+              lineColor: "#000000",
+              background: "#ffffff",
+            });
+
+            const barcodeWidth = parseFloat(svg.getAttribute("width"));
+
+            if (
+              !Number.isFinite(barcodeWidth) ||
+              barcodeWidth > item.clientWidth
+            ) {
+              error.textContent = "Barcode is too wide for the 4-inch sheet.";
+              page.innerHTML = "";
+              return;
+            }
+          } catch (e) {
+            error.textContent = "Barcode generation failed: " + e.message;
+            page.innerHTML = "";
+            return;
+          }
+        }
+
+        barcodeReady = true;
+        printBtn.disabled = false;
+      }
+
+      function printBarcodes() {
+        if (!barcodeReady) {
+          alert("Barcode is not ready.");
+          return;
+        }
+        window.print();
+      }
+
+      document.addEventListener("DOMContentLoaded", generateBarcodes);
+    </script>
+  </body>
+</html>
