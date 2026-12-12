@@ -1,7 +1,7 @@
 from PIL import Image, ImageOps
 import os
 
-root_path = r"/Users/krishna/Downloads/untitled folder 6"
+root_path = r"/Users/krishna/Downloads/Reshma001"
 
 image_exts = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif"}
 
@@ -15,6 +15,8 @@ for folder_path, _, files in os.walk(root_path):
     image_files = sorted(
         f for f in files
         if os.path.splitext(f)[1].lower() in image_exts
+
+        
     )
 
     for count, file_name in enumerate(image_files, 1):
