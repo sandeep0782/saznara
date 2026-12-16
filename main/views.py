@@ -2317,7 +2317,7 @@ def Meesho_Template(request, sku_list):
         "main",
         "marketplaces",
         "meesho",
-        "Sarees-10003-EXTERNAL-MeeshoTemplate2PricesGSTIN.xlsx",
+        "Sarees-10003-EXTERNAL-MeeshoTemplate2PricesENROLMENT.xlsx",
     )
 
     wb = load_workbook(template_path)
@@ -2443,8 +2443,8 @@ def Meesho_Template(request, sku_list):
             # (sku.sale_price - 10) if sku.sale_price is not None else "",
             "",
             sku.mrp or "",
-            "5",
-            "5407",
+            # "5",
+            # "5407",
             "400",
             "500",
             "India",
