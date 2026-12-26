@@ -1,0 +1,890 @@
+{% extends 'base/main.html' %}
+
+{% block content %}
+
+<style>
+    .octo-dashboard {
+        background: #f5f7fa;
+        min-height: 100vh;
+    }
+
+    .octo-dashboard .card {
+        border: 1px solid #e7eaf0;
+        border-radius: 10px;
+        box-shadow: 0 2px 5px rgba(0,0,0,.025);
+    }
+
+    .octo-dashboard .card-header {
+        background: white;
+        border-bottom: 1px solid #edf0f4;
+        padding: 16px 18px;
+        border-radius: 10px 10px 0 0;
+    }
+
+    .octo-dashboard .metric-value {
+        font-size: 28px;
+        font-weight: 700;
+        line-height: 1.3;
+    }
+
+    .octo-dashboard .metric-label {
+        font-size: 13px;
+        color: #64748b;
+    }
+
+    .octo-dashboard .metric-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #f1f5f9;
+    }
+
+    .octo-dashboard .chart-container {
+        position: relative;
+        height: 280px;
+    }
+
+    .octo-dashboard .table th {
+        font-size: 12px;
+        color: #64748b;
+        white-space: nowrap;
+        background: #f8fafc;
+    }
+
+    .octo-dashboard .table td {
+        font-size: 14px;
+        vertical-align: middle;
+    }
+
+    .octo-dashboard .section-title {
+        font-size: 18px;
+        font-weight: 600;
+        margin-bottom: 14px;
+    }
+
+    .octo-dashboard .pending-value {
+        font-size: 24px;
+        font-weight: 600;
+        color: #94a3b8;
+    }
+</style>
+
+<div class="container-fluid px-4 py-4 octo-dashboard">
+
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+        <div>
+            <h2 class="fw-bold mb-1">Business Dashboard</h2>
+            <p class="text-muted small mb-0">
+                Marketplace Performance &amp; Reconciliation
+            </p>
+        </div>
+
+        <div class="d-flex gap-2">
+            <a href="{% url 'octo_orders' %}"
+               class="btn btn-outline-primary btn-sm">
+                <i class="fas fa-shopping-cart me-1"></i>
+                View Orders
+            </a>
+
+            <a href="{% url 'octo_reports' %}"
+               class="btn btn-primary btn-sm">
+                <i class="fas fa-upload me-1"></i>
+                Upload Reports
+            </a>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-body">
+
+            <form method="get" class="row g-3 align-items-end">
+
+                <div class="col-xl-3 col-md-6">
+                    <label class="form-label small fw-semibold">
+                        Marketplace
+                    </label>
+                    <select name="marketplace" class="form-select">
+                        <option value="">All Marketplaces</option>
+                        {% for market in marketplace_options %}
+                        <option value="{{ market }}"
+                            {% if selected_marketplace == market %}selected{% endif %}>
+                            {{ market }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-xl-3 col-md-6">
+                    <label class="form-label small fw-semibold">
+                        Account
+                    </label>
+                    <select name="account" class="form-select">
+                        <option value="">All Accounts</option>
+                        {% for account in account_options %}
+                        <option value="{{ account.id }}"
+                            {% if selected_account == account.id|stringformat:"s" %}selected{% endif %}>
+                            {{ account.account_name|default:account.seller_account_id }}
+                            ({{ account.marketplace }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-xl-2 col-md-4">
+                    <label class="form-label small fw-semibold">From Date</label>
+                    <input type="date" name="date_from"
+                           value="{{ date_from }}" class="form-control">
+                </div>
+
+                <div class="col-xl-2 col-md-4">
+                    <label class="form-label small fw-semibold">To Date</label>
+                    <input type="date" name="date_to"
+                           value="{{ date_to }}" class="form-control">
+                </div>
+
+                <div class="col-xl-2 col-md-4">
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-primary flex-grow-1">
+                            Apply
+                        </button>
+                        <a href="{% url 'home' %}"
+                           class="btn btn-outline-secondary">
+                            Reset
+                        </a>
+                    </div>
+                </div>
+
+            </form>
+
+            {% if filter_error %}
+            <div class="alert alert-danger mt-3 mb-0">
+                {{ filter_error }}
+            </div>
+            {% endif %}
+
+        </div>
+    </div>
+
+    <div class="d-flex justify-content-between flex-wrap mb-3">
+        <span class="small text-muted">
+            {% if first_order_date %}
+            Order period:
+            {{ first_order_date|date:"d M Y" }}
+            –
+            {{ last_order_date|date:"d M Y" }}
+            {% else %}
+            No supported order data for selected filters.
+            {% endif %}
+        </span>
+        <span class="small text-muted">
+            Report-based data · Meesho supported
+        </span>
+    </div>
+
+    <div class="row g-3 mb-4">
+
+        {% for label, value, icon, color in cards %}
+        <div class="col-xl-3 col-lg-4 col-sm-6">
+            <div class="card h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="metric-label">{{ label }}</div>
+                            <div class="metric-value mt-1">
+                                {{ value }}
+                            </div>
+                        </div>
+                        <div class="metric-icon text-{{ color }}">
+                            <i class="fas fa-{{ icon }}"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+
+    </div>
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-md-4">
+            <div class="card octo-kpi-card octo-kpi-success">
+                <div class="card-body">
+                    <div class="metric-label">Delivery Rate</div>
+                    <div class="metric-value text-success">
+                        {% if total_orders %}{{ delivery_rate }}%{% else %}—{% endif %}
+                    </div>
+                    <div class="progress mt-2" style="height:6px">
+                        <div class="progress-bar bg-success"
+                             style="width:{{ delivery_rate }}%"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card octo-kpi-card octo-kpi-warning">
+                <div class="card-body">
+                    <div class="metric-label">Cancellation Rate</div>
+                    <div class="metric-value text-danger">
+                        {% if total_orders %}{{ cancellation_rate }}%{% else %}—{% endif %}
+                    </div>
+                    <div class="progress mt-2" style="height:6px">
+                        <div class="progress-bar bg-danger"
+                             style="width:{{ cancellation_rate }}%"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card octo-kpi-card octo-kpi-danger">
+                <div class="card-body">
+                    <div class="metric-label">RTO Complete Rate</div>
+                    <div class="metric-value text-warning">
+                        {% if total_orders %}{{ rto_complete_rate }}%{% else %}—{% endif %}
+                    </div>
+                    <div class="progress mt-2" style="height:6px">
+                        <div class="progress-bar bg-warning"
+                             style="width:{{ rto_complete_rate }}%"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+
+    <section id="octo-order-value-overview" class="mb-4">
+
+        <h5 class="section-title">Order Value Overview</h5>
+
+        <p class="text-muted small mb-3">
+            Based on reported supplier prices.
+            These values are not confirmed net payouts.
+        </p>
+
+        <div class="row g-3">
+
+            <div class="col-6 col-md-4 col-xl-3">
+                <div class="card h-100 octo-kpi-card octo-kpi-purple">
+                    <div class="card-body">
+                        <div class="metric-label text-muted">
+                            Total Listed Value
+                        </div>
+                        <div class="fw-bold fs-4 text-primary mt-2">
+                            {% if recognized_sheets and total_orders %}
+                                ₹{{ total_listed_value|floatformat:"2g" }}
+                            {% else %}
+                                &mdash;
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-6 col-md-4 col-xl-3">
+                <div class="card h-100 octo-kpi-card octo-kpi-purple">
+                    <div class="card-body">
+                        <div class="metric-label text-muted">
+                            Total Order Value
+                        </div>
+                        <div class="fw-bold fs-4 text-primary mt-2">
+                            {% if recognized_sheets and total_orders %}
+                                ₹{{ total_discounted_value|floatformat:"2g" }}
+                            {% else %}
+                                &mdash;
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-6 col-md-4 col-xl-3">
+                <div class="card h-100 octo-kpi-card octo-kpi-purple">
+                    <div class="card-body">
+                        <div class="metric-label text-muted">
+                            Delivered Value
+                        </div>
+                        <div class="fw-bold fs-4 text-success mt-2">
+                            {% if recognized_sheets and total_orders %}
+                                ₹{{ delivered_value|floatformat:"2g" }}
+                            {% else %}
+                                &mdash;
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-6 col-md-4 col-xl-3">
+                <div class="card h-100 octo-kpi-card octo-kpi-primary">
+                    <div class="card-body">
+                        <div class="metric-label text-muted">
+                            Total Discount
+                        </div>
+                        <div class="fw-bold fs-4 text-secondary mt-2">
+                            {% if recognized_sheets and total_orders %}
+                                ₹{{ total_discount_value|floatformat:"2g" }}
+                            {% else %}
+                                &mdash;
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-6 col-md-4 col-xl-3">
+                <div class="card h-100 octo-kpi-card octo-kpi-warning">
+                    <div class="card-body">
+                        <div class="metric-label text-muted">
+                            Cancelled Value
+                        </div>
+                        <div class="fw-bold fs-4 text-danger mt-2">
+                            {% if recognized_sheets and total_orders %}
+                                ₹{{ cancelled_value|floatformat:"2g" }}
+                            {% else %}
+                                &mdash;
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-6 col-md-4 col-xl-3">
+                <div class="card h-100 octo-kpi-card octo-kpi-danger">
+                    <div class="card-body">
+                        <div class="metric-label text-muted">
+                            RTO Complete Value
+                        </div>
+                        <div class="fw-bold fs-4 text-warning mt-2">
+                            {% if recognized_sheets and total_orders %}
+                                ₹{{ rto_complete_value|floatformat:"2g" }}
+                            {% else %}
+                                &mdash;
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-6 col-md-4 col-xl-3">
+                <div class="card h-100 octo-kpi-card octo-kpi-warning">
+                    <div class="card-body">
+                        <div class="metric-label text-muted">
+                            RTO Locked Value
+                        </div>
+                        <div class="fw-bold fs-4 text-warning mt-2">
+                            {% if recognized_sheets and total_orders %}
+                                ₹{{ rto_locked_value|floatformat:"2g" }}
+                            {% else %}
+                                &mdash;
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-6 col-md-4 col-xl-3">
+                <div class="card h-100 octo-kpi-card octo-kpi-purple">
+                    <div class="card-body">
+                        <div class="metric-label text-muted">
+                            Shipped Value
+                        </div>
+                        <div class="fw-bold fs-4 text-info mt-2">
+                            {% if recognized_sheets and total_orders %}
+                                ₹{{ shipped_value|floatformat:"2g" }}
+                            {% else %}
+                                &mdash;
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-6 col-md-4 col-xl-3">
+                <div class="card h-100 octo-kpi-card octo-kpi-warning">
+                    <div class="card-body">
+                        <div class="metric-label text-muted">
+                            RTO OFD Value
+                        </div>
+                        <div class="fw-bold fs-4 text-warning mt-2">
+                            {% if recognized_sheets and total_orders %}
+                                ₹{{ rto_ofd_value|floatformat:"2g" }}
+                            {% else %}
+                                &mdash;
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-6 col-md-4 col-xl-3">
+                <div class="card h-100 octo-kpi-card octo-kpi-danger">
+                    <div class="card-body">
+                        <div class="metric-label text-muted">
+                            Lost Value
+                        </div>
+                        <div class="fw-bold fs-4 text-danger mt-2">
+                            {% if recognized_sheets and total_orders %}
+                                ₹{{ lost_value|floatformat:"2g" }}
+                            {% else %}
+                                &mdash;
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-6 col-md-4 col-xl-3">
+                <div class="card h-100 octo-kpi-card octo-kpi-secondary">
+                    <div class="card-body">
+                        <div class="metric-label text-muted">
+                            Unknown Value
+                        </div>
+                        <div class="fw-bold fs-4 text-secondary mt-2">
+                            {% if recognized_sheets and total_orders %}
+                                ₹{{ unknown_value|floatformat:"2g" }}
+                            {% else %}
+                                &mdash;
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        {% if multi_unit_orders or missing_price_orders %}
+        <div class="small text-muted mt-3">
+            Values represent reported price-column totals.
+            Multi-unit orders: {{ multi_unit_orders }}.
+            Orders with missing prices: {{ missing_price_orders }}.
+            Quantity-based pricing requires verification.
+        </div>
+        {% endif %}
+
+    </section>
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-xl-8">
+            <div class="card h-100">
+                <div class="card-header fw-semibold">
+                    Monthly Order Performance
+                </div>
+                <div class="card-body">
+                    {% if total_orders %}
+                    <div class="chart-container">
+                        <canvas id="octoMonthlyChart"></canvas>
+                    </div>
+                    {% else %}
+                    <p class="text-muted text-center py-5">
+                        No order data available.
+                    </p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-4">
+            <div class="card h-100">
+                <div class="card-header fw-semibold">
+                    Order Status Distribution
+                </div>
+                <div class="card-body">
+                    {% if total_orders %}
+                    <div class="chart-container">
+                        <canvas id="octoStatusChart"></canvas>
+                    </div>
+                    {% else %}
+                    <p class="text-muted text-center py-5">
+                        No order data available.
+                    </p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header fw-semibold">
+            Monthly Performance Summary
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th>Month</th>
+                        <th>Orders / Value</th>
+                        <th>Units</th>
+                        <th>Delivered</th>
+                        <th>Cancelled</th>
+                        <th>RTO Complete</th>
+                        <th>RTO Locked</th>
+                        <th>RTO OFD</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in monthly_summary %}
+                    <tr>
+                        <td>{{ row.month }}</td>
+                        <td class="text-nowrap">
+                            <div class="fw-semibold">{{ row.orders }}</div>
+                            <small class="text-primary">
+                                ₹{{ row.order_value|floatformat:"2g" }}
+                            </small>
+                        </td>
+                        <td>{{ row.units }}</td>
+                        <td class="text-nowrap">
+                            <div class="fw-semibold text-success">
+                                {{ row.delivered }}
+                            </div>
+                            <small class="text-success">
+                                ₹{{ row.delivered_value|floatformat:"2g" }}
+                            </small>
+                        </td>
+                        <td class="text-nowrap">
+                            <div class="fw-semibold text-danger">
+                                {{ row.cancelled }}
+                            </div>
+                            <small class="text-danger">
+                                ₹{{ row.cancelled_value|floatformat:"2g" }}
+                            </small>
+                        </td>
+                        <td class="text-nowrap">
+                            <div class="fw-semibold text-warning">
+                                {{ row.rto_complete }}
+                            </div>
+                            <small class="text-warning">
+                                ₹{{ row.rto_complete_value|floatformat:"2g" }}
+                            </small>
+                        </td>
+                        <td class="text-nowrap">
+                            <div class="fw-semibold text-warning">
+                                {{ row.rto_locked }}
+                            </div>
+                            <small class="text-warning">
+                                ₹{{ row.rto_locked_value|floatformat:"2g" }}
+                            </small>
+                        </td>
+                        <td class="text-nowrap">
+                            <div class="fw-semibold text-warning">
+                                {{ row.rto_ofd }}
+                            </div>
+                            <small class="text-warning">
+                                ₹{{ row.rto_ofd_value|floatformat:"2g" }}
+                            </small>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="8" class="text-center text-muted py-4">
+                            No monthly data available.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+
+                {% if monthly_summary %}
+                <tfoot class="table-light fw-semibold">
+                    <tr>
+                        <td>Total</td>
+                        <td class="text-nowrap">
+                            <div>{{ total_orders }}</div>
+                            <small class="text-primary">
+                                ₹{{ total_discounted_value|floatformat:"2g" }}
+                            </small>
+                        </td>
+                        <td>{{ total_units }}</td>
+                        <td class="text-success text-nowrap">
+                            <div>{{ delivered }}</div>
+                            <small>₹{{ delivered_value|floatformat:"2g" }}</small>
+                        </td>
+                        <td class="text-danger text-nowrap">
+                            <div>{{ cancelled }}</div>
+                            <small>₹{{ cancelled_value|floatformat:"2g" }}</small>
+                        </td>
+                        <td class="text-nowrap">
+                            <div>{{ rto_complete }}</div>
+                            <small>₹{{ rto_complete_value|floatformat:"2g" }}</small>
+                        </td>
+                        <td class="text-nowrap">
+                            <div>{{ rto_locked }}</div>
+                            <small>₹{{ rto_locked_value|floatformat:"2g" }}</small>
+                        </td>
+                        <td class="text-nowrap">
+                            <div>{{ rto_ofd }}</div>
+                            <small>₹{{ rto_ofd_value|floatformat:"2g" }}</small>
+                        </td>
+                    </tr>
+                </tfoot>
+                {% endif %}
+            </table>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-xl-8">
+            <div class="card h-100">
+                <div class="card-header fw-semibold">
+                    Marketplace Performance
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th>Marketplace</th>
+                                <th>Orders</th>
+                                <th>Units</th>
+                                <th>Delivered</th>
+                                <th>Cancelled</th>
+                                <th>RTO Complete</th>
+                                <th>Delivery %</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in marketplace_summary %}
+                            <tr>
+                                <td class="fw-semibold">{{ row.marketplace }}</td>
+                                <td>{{ row.orders }}</td>
+                                <td>{{ row.units }}</td>
+                                <td>{{ row.delivered }}</td>
+                                <td>{{ row.cancelled }}</td>
+                                <td>{{ row.rto_complete }}</td>
+                                <td>{{ row.delivery_rate }}%</td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="7" class="text-center text-muted py-4">
+                                    No marketplace order data.
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-4">
+            <div class="card h-100">
+                <div class="card-header fw-semibold">
+                    SKU Mapping Summary
+                </div>
+                <div class="card-body">
+                    <div class="d-flex justify-content-between border-bottom pb-3">
+                        <span>Unique Account SKUs</span>
+                        <strong>{{ unique_skus }}</strong>
+                    </div>
+
+                    {% for row in sku_rows %}
+                    <div class="d-flex justify-content-between border-bottom py-2 small">
+                        <span>{{ row.label }}</span>
+                        <strong>{{ row.count }}</strong>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <h5 class="section-title">Financial Reconciliation</h5>
+
+    <div class="row g-3 mb-4">
+
+        {% for label in financial_metrics %}
+        <div class="col-xl-4 col-md-6">
+            <div class="card h-100 octo-kpi-card octo-kpi-secondary">
+                <div class="card-body">
+                    <div class="metric-label">{{ label }}</div>
+                    <div class="pending-value">—</div>
+                    <div class="small text-muted">
+                        Awaiting reconciliation
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+
+    </div>
+
+    <h5 class="section-title">Warehouse Return Reconciliation</h5>
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-xl-4 col-md-6">
+            <div class="card h-100 octo-kpi-card octo-kpi-danger">
+                <div class="card-body">
+                    <div class="metric-label">
+                        Reported RTO Complete
+                    </div>
+                    <div class="metric-value">{{ rto_complete }}</div>
+                    <div class="small text-muted">
+                        Sub-orders, not warehouse receipts
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {% for label in warehouse_metrics %}
+        <div class="col-xl-4 col-md-6">
+            <div class="card h-100 octo-kpi-card octo-kpi-secondary">
+                <div class="card-body">
+                    <div class="metric-label">{{ label }}</div>
+                    <div class="pending-value">—</div>
+                    <div class="small text-muted">
+                        Awaiting physical verification
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header fw-semibold">Report Data Quality</div>
+        <div class="card-body">
+            <div class="row g-3 text-center">
+                <div class="col-md-3">
+                    <div class="metric-label">Recognized Sheets</div>
+                    <div class="metric-value">{{ recognized_sheets }}</div>
+                </div>
+                <div class="col-md-3">
+                    <div class="metric-label">Invalid Rows</div>
+                    <div class="metric-value">{{ invalid_rows }}</div>
+                </div>
+                <div class="col-md-3">
+                    <div class="metric-label">Duplicate Rows</div>
+                    <div class="metric-value">{{ duplicate_rows }}</div>
+                </div>
+                <div class="col-md-3">
+                    <div class="metric-label">Conflicting Orders</div>
+                    <div class="metric-value">{{ conflicting_orders }}</div>
+                </div>
+            </div>
+
+            <p class="small text-muted mt-3 mb-0">
+                Data quality counts cover selected accounts across all
+                uploaded reports, regardless of the order date filter.
+                Conflicting orders are excluded from order totals.
+            </p>
+        </div>
+    </div>
+
+    <p class="small text-muted">
+        Order figures are based on uploaded marketplace reports,
+        not live shipment tracking. Financial and warehouse metrics
+        remain unavailable until independently reconciled.
+    </p>
+
+</div>
+
+{{ monthly_summary|json_script:"octo-monthly-data" }}
+{{ status_chart|json_script:"octo-status-data" }}
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    if (typeof Chart === "undefined") return;
+
+    const monthly = JSON.parse(
+        document.getElementById("octo-monthly-data").textContent
+    );
+
+    const statuses = JSON.parse(
+        document.getElementById("octo-status-data").textContent
+    ).filter(item => item.value > 0);
+
+    const monthlyCanvas = document.getElementById("octoMonthlyChart");
+
+    if (monthlyCanvas) {
+        new Chart(monthlyCanvas.getContext("2d"), {
+            type: "bar",
+            data: {
+                labels: monthly.map(item => item.month),
+                datasets: [
+                    {
+                        label: "Orders",
+                        data: monthly.map(item => item.orders),
+                        backgroundColor: "#0d6efd"
+                    },
+                    {
+                        label: "Delivered",
+                        data: monthly.map(item => item.delivered),
+                        backgroundColor: "#198754"
+                    },
+                    {
+                        label: "Cancelled",
+                        data: monthly.map(item => item.cancelled),
+                        backgroundColor: "#dc3545"
+                    },
+                    {
+                        label: "RTO Complete",
+                        data: monthly.map(item => item.rto_complete),
+                        backgroundColor: "#fd7e14"
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                legend: {
+                    position: "bottom"
+                },
+                scales: {
+                    yAxes: [{
+                        ticks: {
+                            beginAtZero: true,
+                            precision: 0
+                        }
+                    }],
+                    xAxes: [{
+                        gridLines: {
+                            display: false
+                        }
+                    }]
+                }
+            }
+        });
+    }
+
+    const statusCanvas = document.getElementById("octoStatusChart");
+
+    if (statusCanvas) {
+        new Chart(statusCanvas.getContext("2d"), {
+            type: "doughnut",
+            data: {
+                labels: statuses.map(item => item.label),
+                datasets: [{
+                    data: statuses.map(item => item.value),
+                    backgroundColor: statuses.map(item => item.color),
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutoutPercentage: 65,
+                legend: {
+                    position: "bottom",
+                    labels: {
+                        boxWidth: 10,
+                        fontSize: 11
+                    }
+                }
+            }
+        });
+    }
+
+});
+</script>
+
+{% endblock %}

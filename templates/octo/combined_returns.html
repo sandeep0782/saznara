@@ -1,0 +1,648 @@
+{% extends 'base/main.html' %}
+
+{% block content %}
+<div class="d-flex justify-content-end mb-3">
+    <a href="{% url 'octo_returns' %}"
+       class="btn btn-outline-primary">
+        Actual Warehouse Returns
+    </a>
+</div>
+
+<div class="container-fluid px-4 py-4">
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h1 class="mb-1">Marketplace vs Actual Reconciliation</h1>
+            <p class="text-muted mb-0">
+                Marketplace returns, cancellations and warehouse reconciliation
+            </p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{% url 'octo_dashboard' %}"
+               class="btn btn-outline-primary">Dashboard</a>
+            <a href="{% url 'octo_orders' %}"
+               class="btn btn-outline-primary">Orders</a>
+            <a href="{% url 'octo_reports' %}"
+               class="btn btn-outline-primary">Reports</a>
+
+            {% if request.user.is_superuser %}
+            <a href="{% url 'octo_warehouse_receiving' %}"
+               class="btn btn-success">
+                <i class="fas fa-barcode me-1"></i> Scan Return AWB
+            </a>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if filter_error %}
+    <div class="alert alert-danger">{{ filter_error }}</div>
+    {% endif %}
+
+    <div class="row g-3 mb-4">
+        {% for label, value, color in return_kpis %}
+        <div class="col-xl-2 col-md-4 col-6">
+            <div class="card h-100 octo-kpi-card octo-kpi-{{ color }}">
+                <div class="card-body">
+                    <div class="text-muted">{{ label }}</div>
+                    <h2 class="mb-0">{{ value }}</h2>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    {% if assumed_quantity_items %}
+    <div class="alert alert-light border small">
+        {{ assumed_quantity_items }} order lines use an assumed
+        quantity of one per line.
+        Physical quantities are confirmed only through warehouse QC.
+    </div>
+    {% endif %}
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-white py-3">
+            <strong>Reconciliation Filters</strong>
+        </div>
+        <div class="card-body">
+            <form method="get" class="row g-3">
+
+                <div class="col-xl-2 col-md-4">
+                    <label for="marketplace" class="form-label">Marketplace</label>
+                    <select id="marketplace" name="marketplace" class="form-select">
+                        <option value="">All Marketplaces</option>
+                        {% for value, label in marketplace_choices %}
+                        <option value="{{ value }}"
+                            {% if selected_marketplace == value %}selected{% endif %}>
+                            {{ label }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-xl-3 col-md-4">
+                    <label for="account" class="form-label">Account</label>
+                    <select id="account" name="account" class="form-select">
+                        <option value="">All Accounts</option>
+                        {% for account in accounts %}
+                        <option value="{{ account.id }}"
+                            {% if selected_account == account.id|stringformat:"s" %}selected{% endif %}>
+                            {{ account.marketplace }} - {{ account.account_name }}
+                            ({{ account.seller.company }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-xl-3 col-md-4">
+                    <label for="status" class="form-label">Return Status</label>
+                    <select id="status" name="status" class="form-select">
+                        <option value="">All Statuses</option>
+                        {% for value, label in status_choices %}
+                        <option value="{{ value }}"
+                            {% if selected_status == value %}selected{% endif %}>
+                            {{ label }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-xl-2 col-md-6">
+                    <label for="date_from" class="form-label">Order From</label>
+                    <input id="date_from" type="date" name="date_from"
+                           value="{{ date_from }}" class="form-control">
+                </div>
+
+                <div class="col-xl-2 col-md-6">
+                    <label for="date_to" class="form-label">Order To</label>
+                    <input id="date_to" type="date" name="date_to"
+                           value="{{ date_to }}" class="form-control">
+                </div>
+
+                <div class="col-md-8">
+                    <label for="q" class="form-label">Search</label>
+                    <input id="q" type="search" name="q"
+                           value="{{ search }}" class="form-control"
+                           placeholder="Order ID, order line, release ID, SKU, product or return AWB">
+                </div>
+
+                <div class="col-md-4 d-flex align-items-end gap-2">
+                    <button type="submit" class="btn btn-primary">
+                        Apply Filters
+                    </button>
+                    <a href="{% url 'octo_return_reconciliation' %}"
+                       class="btn btn-outline-secondary">Reset</a>
+                </div>
+
+            </form>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-white py-3">
+            
+<strong>Marketplace vs Actual — Order Lines</strong>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-bordered table-hover align-middle mb-0 text-center">
+
+                <thead class="table-light">
+
+                    <tr>
+                        <th rowspan="2">Marketplace</th>
+                        <th colspan="3">Customer Return</th>
+                        <th colspan="3">RTO</th>
+                        <th colspan="3">Cancellation</th>
+                        <th rowspan="2">Confirmed Units</th>
+                        <th rowspan="2">Received Units</th>
+                    </tr>
+
+                    <tr>
+                        <th>Reported</th>
+                        <th>Actual</th>
+                        <th>Diff.</th>
+
+                        <th>Reported</th>
+                        <th>Actual</th>
+                        <th>Diff.</th>
+
+                        <th>Reported</th>
+                        <th>Actual</th>
+                        <th>Diff.</th>
+                    </tr>
+
+                </thead>
+
+                <tbody>
+
+                    {% for row in marketplace_summary %}
+
+                    <tr>
+
+                        <td class="text-start fw-semibold">
+                            {{ row.marketplace }}
+                        </td>
+
+                        <td>{{ row.reported_return }}</td>
+                        <td class="text-success fw-bold">
+                            {{ row.actual_return }}
+                        </td>
+                        <td>{{ row.return_difference }}</td>
+
+                        <td>{{ row.reported_rto }}</td>
+                        <td class="text-success fw-bold">
+                            {{ row.actual_rto }}
+                        </td>
+                        <td>{{ row.rto_difference }}</td>
+
+                        <td>{{ row.reported_cancel }}</td>
+                        <td class="text-success fw-bold">
+                            {{ row.actual_cancel }}
+                        </td>
+                        <td>{{ row.cancel_difference }}</td>
+
+                        <td>{{ row.confirmed_units }}</td>
+                        <td>{{ row.received_units }}</td>
+
+                    </tr>
+
+                    {% empty %}
+
+                    <tr>
+                        <td colspan="12" class="text-muted py-4">
+                            No reconciliation records found.
+                        </td>
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+                <tfoot class="table-light fw-bold">
+
+                    <tr>
+
+                        <td class="text-start">Total</td>
+
+                        <td>{{ comparison_totals.reported_return }}</td>
+                        <td class="text-success">
+                            {{ comparison_totals.actual_return }}
+                        </td>
+                        <td>{{ comparison_totals.return_difference }}</td>
+
+                        <td>{{ comparison_totals.reported_rto }}</td>
+                        <td class="text-success">
+                            {{ comparison_totals.actual_rto }}
+                        </td>
+                        <td>{{ comparison_totals.rto_difference }}</td>
+
+                        <td>{{ comparison_totals.reported_cancel }}</td>
+                        <td class="text-success">
+                            {{ comparison_totals.actual_cancel }}
+                        </td>
+                        <td>{{ comparison_totals.cancel_difference }}</td>
+
+                        <td>{{ comparison_totals.confirmed_units }}</td>
+                        <td>{{ comparison_totals.received_units }}</td>
+
+                    </tr>
+
+                </tfoot>
+
+            </table>
+
+        </div>
+    </div>
+
+    
+<div class="row g-3 mb-4">
+
+    <div class="col-md-3">
+        <div class="card h-100 octo-kpi-card octo-kpi-success">
+            <div class="card-body">
+                <div class="text-muted">Matched Return Types</div>
+                <h3>{{ comparison_totals.matched_lines }}</h3>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card h-100 octo-kpi-card octo-kpi-warning">
+            <div class="card-body">
+                <div class="text-muted">Not Warehouse Confirmed</div>
+                <h3>{{ comparison_totals.unconfirmed_lines }}</h3>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card h-100 octo-kpi-card octo-kpi-danger">
+            <div class="card-body">
+                <div class="text-muted">Return Type Mismatch</div>
+                <h3>{{ comparison_totals.type_mismatch_lines }}</h3>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="card h-100 octo-kpi-card octo-kpi-info">
+            <div class="card-body">
+                <div class="text-muted">Partial Actual Returns</div>
+                <h3>{{ comparison_totals.partial_lines }}</h3>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<div class="alert alert-light border small">
+    Actual figures require completed warehouse QC and
+    confirmed original-product quantities.
+    Differences are order-line differences, not pending parcel counts.
+    Cancellations before dispatch may not require physical receipt.
+    A line with multiple return types can appear in multiple
+    actual-type columns.
+</div>
+
+<h4 class="mb-3">Warehouse Reconciliation</h4>
+
+    <div class="row g-3 mb-3">
+        {% for label, value, color in warehouse_kpis %}
+        <div class="col-xl-2 col-md-4 col-6">
+            <div class="card h-100 octo-kpi-card octo-kpi-{{ color }}">
+                <div class="card-body">
+                    <div class="text-muted">{{ label }}</div>
+                    <h3 class="mb-0">{{ value|default_if_none:"—" }}</h3>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <div class="row g-3 small">
+                <div class="col-md-3">
+                    AWB-mapped items:
+                    <strong>{{ warehouse_totals.mapped_items }}</strong>
+                </div>
+                <div class="col-md-3">
+                    Unconfirmed cancellations:
+                    <strong>{{ warehouse_totals.unconfirmed_cancellations }}</strong>
+                </div>
+                <div class="col-md-3">
+                    Verified customer return mappings:
+                    <strong>{{ warehouse_totals.verified_customer_returns }}</strong>
+                </div>
+                <div class="col-md-3">
+                    Verified cancellation return mappings:
+                    <strong>{{ warehouse_totals.verified_cancellation_returns }}</strong>
+                </div>
+                <div class="col-md-12">
+                    Unmatched receipts across selected accounts:
+                    <strong>{{ warehouse_totals.unmatched_receipts }}</strong>
+                </div>
+            </div>
+            <hr>
+            <div class="small text-muted">
+                — means unconfirmed or unavailable, not zero.
+                Marketplace statuses come from uploaded reports.
+                Good quantities are not yet posted to inventory.
+            </div>
+        </div>
+    </div>
+
+    <h4 class="mb-3">Reported Financial Values</h4>
+
+    <div class="row g-3 mb-4">
+
+        {% if not selected_marketplace or selected_marketplace == "MEESHO" %}
+        <div class="col-lg-4">
+            <div class="card h-100 octo-kpi-card octo-kpi-purple">
+                <div class="card-body">
+                    <h5>Meesho</h5>
+                    <div>Listed: {{ meesho_totals.listed|default_if_none:"—" }}</div>
+                    <div>Discounted: {{ meesho_totals.discounted|default_if_none:"—" }}</div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if not selected_marketplace or selected_marketplace == "MYNTRA" %}
+        <div class="col-lg-4">
+            <div class="card h-100 octo-kpi-card octo-kpi-purple">
+                <div class="card-body">
+                    <h5>Myntra</h5>
+                    <div>MRP: {{ myntra_totals.mrp|default_if_none:"—" }}</div>
+                    <div>Final Amount: {{ myntra_totals.final_amount|default_if_none:"—" }}</div>
+                    <div>Seller Price: {{ myntra_totals.seller_price|default_if_none:"—" }}</div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if has_flipkart or selected_marketplace == "FLIPKART" %}
+        <div class="col-lg-4">
+            <div class="card h-100 octo-kpi-card octo-kpi-info">
+                <div class="card-body">
+                    <h5>Flipkart</h5>
+                    <div class="text-muted">
+                        Financial values are not available in the uploaded order report.
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+        {% include "octo/amazon_financial_values.html" %}
+        {% include "octo/nykaa_financial_values.html" %}
+
+
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-white py-3">
+            <strong>SKU-wise Reconciliation Details</strong>
+            <div class="small text-muted">
+                {{ total_items }} filtered order lines
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover table-bordered align-middle mb-0"
+                   style="min-width:2200px;font-size:13px;">
+                <thead class="table-light">
+                    <tr>
+                        <th>Date / Account</th>
+                        <th>Order / Line ID</th>
+                        <th>Product / SKU</th>
+                        <th>Return Status</th>
+                        <th>Units</th>
+                        <th>Reported Values</th>
+                        <th>Return AWB / Receipt</th>
+                        <th>Expected</th>
+                        <th>Received</th>
+                        <th class="text-success">Good</th>
+                        <th class="text-danger">Bad</th>
+                        <th>Wrong</th>
+                        <th>Missing</th>
+                        <th>Excess</th>
+                        <th>Pending QC</th>
+                        <th>Awaiting Receipt</th>
+                        <th>Warehouse Status</th>
+                        <th>Source Report</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for row in page_obj %}
+                    <tr>
+                        <td class="text-nowrap">
+                            {{ row.order_date|date:"d M Y" }}
+                            <div class="fw-semibold">{{ row.marketplace }}</div>
+                            <div class="text-muted">{{ row.account_name }}</div>
+                            <div class="text-muted">{{ row.seller }}</div>
+                        </td>
+
+                        <td>
+                            <div class="fw-semibold">{{ row.marketplace_order_id }}</div>
+                            <div class="small">Line: {{ row.marketplace_order_item_id }}</div>
+                            {% if row.marketplace_release_id %}
+                            <div class="small">Release: {{ row.marketplace_release_id }}</div>
+                            {% endif %}
+                        </td>
+
+                        <td style="min-width:220px">
+                            <div class="fw-semibold">{{ row.seller_sku }}</div>
+                            <div>{{ row.product_name }}</div>
+                            <small>{{ row.size }}</small>
+                            {% if row.internal_sku_id %}
+                            <div class="small text-success">
+                                Internal: {{ row.internal_sku }}
+                            </div>
+                            {% else %}
+                            <div class="small text-warning">SKU Unmapped</div>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            <span class="badge bg-secondary">{{ row.status_label }}</span>
+                            {% if row.raw_status %}
+                            <div class="small text-muted mt-1">{{ row.raw_status }}</div>
+                            {% endif %}
+                            {% if row.reported_status != row.status %}
+                            <div class="small text-muted">
+                                Original: {{ row.reported_status }}
+                            </div>
+                            {% endif %}
+                        </td>
+
+                        <td class="text-center">
+                            {{ row.quantity }}
+                            {% if row.quantity_basis == "assumed_one_per_line" %}
+                            <div class="small text-warning">Assumed</div>
+                            {% endif %}
+                        </td>
+
+                        <td class="text-nowrap">
+
+                            {% if row.marketplace == "MEESHO" %}
+                            <div>Listed: {{ row.supplier_listed_price|default_if_none:"—" }}</div>
+                            <div>Discounted: {{ row.supplier_discounted_price|default_if_none:"—" }}</div>
+
+                            {% elif row.marketplace == "MYNTRA" %}
+                            <div>MRP: {{ row.reported_mrp|default_if_none:"—" }}</div>
+                            <div>Final: {{ row.reported_final_amount|default_if_none:"—" }}</div>
+                            <div>Seller: {{ row.reported_seller_price|default_if_none:"—" }}</div>
+
+                            {% elif row.marketplace == "AMAZON" %}
+
+                            <small>{{ row.currency }}</small>
+
+                            <div>Item Price:
+                                {{ row.amazon_amounts.item_price|default_if_none:"—" }}
+                            </div>
+
+                            <div>Item Tax:
+                                {{ row.amazon_amounts.item_tax|default_if_none:"—" }}
+                            </div>
+
+                            <div>Promotion:
+                                {{ row.amazon_amounts.item_promotion_discount|default_if_none:"—" }}
+                            </div>
+
+                            
+    {% elif row.marketplace == "NYKAA" %}
+
+        <small>{{ row.currency }}</small>
+
+        <div>MRP:
+            {{ row.nykaa_amounts.mrp|default_if_none:"—" }}
+        </div>
+
+        <div>Selling:
+            {{ row.nykaa_amounts.selling_price|default_if_none:"—" }}
+        </div>
+
+        <div>Final:
+            {{ row.nykaa_amounts.final_amount|default_if_none:"—" }}
+        </div>
+
+        <div>Shipping:
+            {{ row.nykaa_amounts.shipping_charge|default_if_none:"—" }}
+        </div>
+
+        <div>Tax:
+            {{ row.nykaa_amounts.tax_amount|default_if_none:"—" }}
+        </div>
+
+        <div>Discount:
+            {{ row.nykaa_amounts.discount_amount|default_if_none:"—" }}
+        </div>
+
+    {% else %}
+                            <span class="text-muted">Unavailable</span>
+                            {% endif %}
+
+                        </td>
+
+                        <td>
+                            {% for awb in row.warehouse.awbs %}
+                            <div class="fw-semibold">{{ awb }}</div>
+                            {% empty %}
+                            <span class="text-muted">—</span>
+                            {% endfor %}
+
+                            {% if request.user.is_superuser %}
+                            {% for receipt_id in row.warehouse.receipt_ids %}
+                            <div>
+                                <a href="{% url 'octo_warehouse_receipt_detail' receipt_id %}">
+                                    Receipt #{{ receipt_id }}
+                                </a>
+                            </div>
+                            {% endfor %}
+                            {% endif %}
+                        </td>
+
+                        <td class="text-center">{{ row.warehouse.expected|default_if_none:"—" }}</td>
+                        <td class="text-center">{{ row.warehouse.received|default_if_none:"—" }}</td>
+                        <td class="text-center text-success fw-bold">{{ row.warehouse.good|default_if_none:"—" }}</td>
+                        <td class="text-center text-danger fw-bold">{{ row.warehouse.bad|default_if_none:"—" }}</td>
+                        <td class="text-center">{{ row.warehouse.wrong|default_if_none:"—" }}</td>
+                        <td class="text-center">{{ row.warehouse.missing|default_if_none:"—" }}</td>
+                        <td class="text-center">{{ row.warehouse.excess|default_if_none:"—" }}</td>
+                        <td class="text-center">{{ row.warehouse.pending_qc|default_if_none:"—" }}</td>
+                        <td class="text-center">{{ row.warehouse.awaiting_receipt|default_if_none:"—" }}</td>
+
+                        <td style="min-width:170px">
+
+                            {% if row.warehouse.review_required %}
+                            <span class="badge bg-danger">Review Required</span>
+                            {% elif row.warehouse.status == "QC Completed" %}
+                            <span class="badge bg-success">QC Completed</span>
+                            {% else %}
+                            <span class="badge bg-warning text-dark">
+                                {{ row.warehouse.status }}
+                            </span>
+                            {% endif %}
+
+                            {% for shipment_type in row.warehouse.shipment_types %}
+                            <div class="small text-muted mt-1">
+                                Verified {{ shipment_type }}
+                            </div>
+                            {% endfor %}
+
+                        </td>
+
+                        <td class="text-nowrap">
+                            {% for report in row.source_reports %}
+                            <div>
+                                <a href="{% url 'octo_report_detail' report.batch_id %}">
+                                    Report #{{ report.batch_id }}
+                                </a>
+                            </div>
+                            <small>Row {{ report.row_number }}</small>
+                            {% empty %}
+                            —
+                            {% endfor %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="18" class="text-center text-muted py-5">
+                            No records match the selected filters.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="card-footer bg-white d-flex flex-wrap justify-content-between align-items-center">
+            <small class="text-muted">
+                Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+            </small>
+            <div class="d-flex gap-2">
+                {% if page_obj.has_previous %}
+                <a class="btn btn-sm btn-outline-primary"
+                   href="?{% if filter_query %}{{ filter_query }}&amp;{% endif %}page={{ page_obj.previous_page_number }}">
+                    Previous
+                </a>
+                {% endif %}
+                {% if page_obj.has_next %}
+                <a class="btn btn-sm btn-outline-primary"
+                   href="?{% if filter_query %}{{ filter_query }}&amp;{% endif %}page={{ page_obj.next_page_number }}">
+                    Next
+                </a>
+                {% endif %}
+            </div>
+        </div>
+
+    </div>
+
+    <p class="small text-muted">
+        Reported financial values are in INR and do not represent
+        confirmed settlements or profit.
+    </p>
+
+</div>
+{% endblock %}

@@ -1,0 +1,720 @@
+/* =========================================================
+   OCTO GLOBAL DESIGN SYSTEM V1
+   ========================================================= */
+
+:root {
+    --octo-primary: #2563eb;
+    --octo-heading: #172033;
+    --octo-text: #344054;
+    --octo-muted: #64748b;
+    --octo-background: #f7f8fa;
+    --octo-surface: #ffffff;
+    --octo-border: #e2e7ef;
+    --octo-success: #059669;
+    --octo-danger: #dc2626;
+    --octo-warning: #d97706;
+    --octo-radius: 10px;
+    --octo-shadow: 0 2px 6px rgba(15,23,42,.035);
+}
+
+/* PAGE LAYOUT */
+
+.octo-ui #layoutSidenav_content {
+    min-width: 0;
+    background: var(--octo-background);
+}
+
+.octo-ui #layoutSidenav_content > main {
+    color: var(--octo-text);
+    min-width: 0;
+    font-size: 14px;
+}
+
+.octo-ui main > .container-fluid {
+    padding: 24px !important;
+}
+
+.octo-ui main h1,
+.octo-ui main h2,
+.octo-ui main h3,
+.octo-ui main h4,
+.octo-ui main h5,
+.octo-ui main h6 {
+    color: var(--octo-heading);
+}
+
+.octo-ui main h1,
+.octo-ui main .h1,
+.octo-ui main .h2,
+.octo-ui main .h3 {
+    font-size: 25px;
+    font-weight: 700;
+    letter-spacing: -.5px;
+    line-height: 1.35;
+}
+
+.octo-ui main .text-muted {
+    color: var(--octo-muted) !important;
+}
+
+/* CARDS */
+
+.octo-ui main .card {
+    border-color: var(--octo-border);
+    border-radius: var(--octo-radius);
+    box-shadow: var(--octo-shadow);
+}
+
+.octo-ui main .card:not(
+    .bg-primary,
+    .bg-success,
+    .bg-danger,
+    .bg-warning,
+    .bg-info,
+    .bg-dark,
+    .text-bg-primary,
+    .text-bg-success,
+    .text-bg-danger,
+    .text-bg-warning,
+    .text-bg-info,
+    .text-bg-dark
+) {
+    background-color: var(--octo-surface);
+}
+
+.octo-ui main .card-header {
+    padding: 15px 20px;
+    border-bottom-color: var(--octo-border);
+    border-top-left-radius: 9px;
+    border-top-right-radius: 9px;
+}
+
+.octo-ui main .card-header:not(
+    .bg-primary,
+    .bg-success,
+    .bg-danger,
+    .bg-warning,
+    .bg-info,
+    .bg-dark
+) {
+    background-color: rgba(255,255,255,.06);
+}
+
+.octo-ui main .card-header h5,
+.octo-ui main .card-header h6 {
+    font-size: 15px;
+    font-weight: 650;
+}
+
+.octo-ui main .card-body {
+    padding: 20px;
+}
+
+.octo-ui main .card-footer {
+    border-top-color: var(--octo-border);
+    padding: 12px 20px;
+}
+
+/* KPI CARD COMPATIBILITY */
+
+.octo-ui main .border-left-primary {
+    border-left: 4px solid var(--octo-primary);
+}
+
+.octo-ui main .border-left-success {
+    border-left: 4px solid var(--octo-success);
+}
+
+.octo-ui main .border-left-danger {
+    border-left: 4px solid var(--octo-danger);
+}
+
+.octo-ui main .border-left-warning {
+    border-left: 4px solid var(--octo-warning);
+}
+
+.octo-ui main .border-left-info {
+    border-left: 4px solid #0891b2;
+}
+
+/* FORM CONTROLS */
+
+.octo-ui main .form-label {
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 7px;
+}
+
+.octo-ui main .form-control,
+.octo-ui main .form-select {
+    min-height: 42px;
+    border-color: #d6dde7;
+    border-radius: 7px;
+    font-size: 14px;
+    transition:
+        border-color .15s ease,
+        box-shadow .15s ease;
+}
+
+.octo-ui main .form-control-sm,
+.octo-ui main .form-select-sm {
+    min-height: 34px;
+    font-size: 13px;
+}
+
+.octo-ui main .form-control-lg,
+.octo-ui main .form-select-lg {
+    min-height: 50px;
+    font-size: 16px;
+}
+
+.octo-ui main .form-control:focus,
+.octo-ui main .form-select:focus {
+    border-color: #6b9cff;
+    box-shadow: 0 0 0 3px rgba(37,99,235,.10);
+}
+
+.octo-ui main .form-control::placeholder {
+    color: #98a2b3;
+}
+
+.octo-ui main .form-control:disabled,
+.octo-ui main .form-select:disabled {
+    background-color: #f1f5f9;
+}
+
+.octo-ui main .form-text {
+    font-size: 12px;
+    margin-top: 6px;
+}
+
+.octo-ui main .form-group {
+    margin-bottom: 16px;
+}
+
+.octo-ui main .input-group-text {
+    border-color: #d6dde7;
+    background-color: #f1f5f9;
+    color: var(--octo-muted);
+}
+
+.octo-ui main .input-group-prepend,
+.octo-ui main .input-group-append {
+    display: flex;
+}
+
+.octo-ui main .input-group-prepend .input-group-text {
+    border-radius: 7px 0 0 7px;
+}
+
+.octo-ui main .input-group-append .input-group-text {
+    border-radius: 0 7px 7px 0;
+}
+
+.octo-ui main .form-check-input:checked {
+    background-color: var(--octo-primary);
+    border-color: var(--octo-primary);
+}
+
+/* BUTTONS */
+
+.octo-ui main .btn {
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 500;
+    padding: 9px 15px;
+    transition:
+        background-color .15s ease,
+        border-color .15s ease,
+        box-shadow .15s ease;
+}
+
+.octo-ui main .btn-sm {
+    padding: 5px 10px;
+    font-size: 12px;
+}
+
+.octo-ui main .btn-lg {
+    padding: 12px 20px;
+    font-size: 15px;
+}
+
+.octo-ui main .btn-primary {
+    --bs-btn-bg: #2563eb;
+    --bs-btn-border-color: #2563eb;
+    --bs-btn-hover-bg: #1d4ed8;
+    --bs-btn-hover-border-color: #1d4ed8;
+    --bs-btn-active-bg: #1e40af;
+    --bs-btn-active-border-color: #1e40af;
+}
+
+.octo-ui main .btn-outline-primary {
+    --bs-btn-color: #2563eb;
+    --bs-btn-border-color: #2563eb;
+    --bs-btn-hover-bg: #2563eb;
+    --bs-btn-hover-border-color: #2563eb;
+}
+
+/* TABLES */
+
+.octo-ui main .table {
+    color: var(--octo-text);
+    font-size: 13px;
+    border-color: #edf0f4;
+}
+
+.octo-ui main .table:not(.table-dark) > thead > tr > th {
+    background-color: #f8fafc;
+    color: #475569;
+    font-size: 11px;
+    font-weight: 650;
+    letter-spacing: .25px;
+    text-transform: uppercase;
+    padding: 13px 12px;
+    border-bottom: 1px solid var(--octo-border);
+    white-space: nowrap;
+}
+
+.octo-ui main .table > tbody > tr > td {
+    padding: 12px;
+    vertical-align: middle;
+    border-color: #edf0f4;
+}
+
+.octo-ui main .table-hover {
+    --bs-table-hover-bg: #f8fafc;
+}
+
+.octo-ui main .table-responsive {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.octo-ui main .table-sm > tbody > tr > td,
+.octo-ui main .table-sm > thead > tr > th {
+    padding: 7px 9px;
+}
+
+/* STATUS BADGES */
+
+.octo-ui main .badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 6px 9px;
+    border-radius: 5px;
+}
+
+.octo-ui main .badge.bg-success,
+.octo-ui main .badge-success {
+    background-color: #dcfce7 !important;
+    color: #166534 !important;
+}
+
+.octo-ui main .badge.bg-danger,
+.octo-ui main .badge-danger {
+    background-color: #fee2e2 !important;
+    color: #991b1b !important;
+}
+
+.octo-ui main .badge.bg-warning,
+.octo-ui main .badge-warning {
+    background-color: #fef3c7 !important;
+    color: #92400e !important;
+}
+
+.octo-ui main .badge.bg-primary,
+.octo-ui main .badge-primary {
+    background-color: #dbeafe !important;
+    color: #1e40af !important;
+}
+
+.octo-ui main .badge.bg-secondary,
+.octo-ui main .badge-secondary {
+    background-color: #e2e8f0 !important;
+    color: #475569 !important;
+}
+
+.octo-ui main .badge.bg-info,
+.octo-ui main .badge-info {
+    background-color: #cffafe !important;
+    color: #155e75 !important;
+}
+
+/* ALERTS */
+
+.octo-ui main .alert {
+    border-radius: 8px;
+    font-size: 13px;
+    padding: 12px 16px;
+}
+
+/* PAGINATION */
+
+.octo-ui main .pagination {
+    gap: 4px;
+}
+
+.octo-ui main .page-link {
+    border-radius: 6px;
+    border-color: var(--octo-border);
+    font-size: 13px;
+    color: var(--octo-primary);
+}
+
+.octo-ui main .page-item.active .page-link {
+    background-color: var(--octo-primary);
+    border-color: var(--octo-primary);
+    color: #ffffff;
+}
+
+/* MODALS */
+
+.octo-ui .modal-content {
+    border-radius: 12px;
+    border: 1px solid var(--octo-border);
+    box-shadow: 0 12px 40px rgba(15,23,42,.15);
+}
+
+.octo-ui .modal-header,
+.octo-ui .modal-footer {
+    border-color: var(--octo-border);
+}
+
+/* SIDEBAR */
+
+.octo-ui .sb-sidenav-dark {
+    background-color: #1e252d;
+}
+
+.octo-ui .sb-sidenav-dark .sb-sidenav-menu-heading {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .8px;
+    color: #94a3b8;
+}
+
+.octo-ui .sb-sidenav-dark .nav-link {
+    color: #b8c2cf;
+    font-size: 13px;
+    margin: 2px 8px;
+    padding: 11px 10px;
+    border-radius: 6px;
+}
+
+.octo-ui .sb-sidenav-dark .nav-link:hover {
+    color: #ffffff;
+    background-color: rgba(255,255,255,.06);
+}
+
+.octo-ui .sb-sidenav-dark .nav-link.active {
+    background-color: rgba(37,99,235,.20);
+    color: #ffffff;
+    font-weight: 600;
+}
+
+.octo-ui .sb-sidenav-dark .nav-link.active .sb-nav-link-icon {
+    color: #93c5fd;
+}
+
+.octo-ui .sb-sidenav-dark .sb-nav-link-icon {
+    color: #94a3b8;
+}
+
+.octo-ui .sb-sidenav-footer {
+    background-color: #182029;
+}
+
+/* TOP NAVIGATION */
+
+.octo-ui .sb-topnav {
+    background-color: #1e252d !important;
+    box-shadow: 0 2px 8px rgba(15,23,42,.08);
+}
+
+/* DATATABLE CONTROLS */
+
+.octo-ui main .datatable-input,
+.octo-ui main .datatable-selector {
+    min-height: 36px;
+    border: 1px solid #d6dde7;
+    border-radius: 7px;
+    font-size: 13px;
+    padding: 6px 10px;
+}
+
+.octo-ui main .datatable-info {
+    font-size: 12px;
+    color: var(--octo-muted);
+}
+
+/* LEGACY UTILITY COMPATIBILITY */
+
+.octo-ui .font-weight-bold {
+    font-weight: 700 !important;
+}
+
+.octo-ui .font-weight-normal {
+    font-weight: 400 !important;
+}
+
+.octo-ui .mr-1 {
+    margin-right: .25rem !important;
+}
+
+.octo-ui .mr-2 {
+    margin-right: .5rem !important;
+}
+
+.octo-ui .mr-3 {
+    margin-right: 1rem !important;
+}
+
+.octo-ui .ml-1 {
+    margin-left: .25rem !important;
+}
+
+.octo-ui .ml-2 {
+    margin-left: .5rem !important;
+}
+
+.octo-ui .ml-3 {
+    margin-left: 1rem !important;
+}
+
+/* PRESERVE RECEIVING PAGE V2 */
+
+.octo-ui main .octo-receiving .awb-icon {
+    background-color: #eff5ff;
+    color: #2563eb;
+    border-color: #b8cdf0;
+}
+
+.octo-ui main .octo-receiving .awb-input {
+    height: 60px;
+    font-size: 20px;
+    border-color: #b8cdf0;
+}
+
+.octo-ui main .octo-receiving .metric-card .card-body {
+    padding: 17px 20px;
+}
+
+.octo-ui main .octo-receiving .receive-btn {
+    min-height: 43px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+/* RESPONSIVE LAYOUT */
+
+@media (max-width: 767px) {
+
+    .octo-ui main > .container-fluid {
+        padding: 15px !important;
+    }
+
+    .octo-ui main h1,
+    .octo-ui main .h1,
+    .octo-ui main .h2,
+    .octo-ui main .h3 {
+        font-size: 21px;
+    }
+
+    .octo-ui main .card-body {
+        padding: 15px;
+    }
+
+    .octo-ui main .card-header {
+        padding: 13px 15px;
+    }
+
+    .octo-ui main .table > tbody > tr > td {
+        padding: 9px;
+    }
+
+    .octo-ui main .octo-receiving .awb-input {
+        font-size: 16px;
+    }
+}
+
+/* PRINT SAFETY */
+
+@media print {
+
+    .octo-ui #layoutSidenav_content {
+        background: #ffffff;
+    }
+
+    .octo-ui main .card {
+        box-shadow: none;
+    }
+}
+
+/* OCTO KPI COLOR SYSTEM V2 */
+
+.octo-ui main .card.octo-kpi-card {
+    --kpi-color: #2563eb;
+
+    border: 1px solid #e2e7ef;
+    border-left: 4px solid var(--kpi-color) !important;
+    border-radius: 10px;
+    background-color: #ffffff;
+    box-shadow: 0 2px 6px rgba(15,23,42,.035);
+}
+
+.octo-ui main .card.octo-kpi-primary {
+    --kpi-color: #2563eb;
+}
+
+.octo-ui main .card.octo-kpi-success {
+    --kpi-color: #059669;
+}
+
+.octo-ui main .card.octo-kpi-danger {
+    --kpi-color: #dc2626;
+}
+
+.octo-ui main .card.octo-kpi-warning {
+    --kpi-color: #d97706;
+}
+
+.octo-ui main .card.octo-kpi-info {
+    --kpi-color: #0891b2;
+}
+
+.octo-ui main .card.octo-kpi-purple {
+    --kpi-color: #7c3aed;
+}
+
+.octo-ui main .card.octo-kpi-secondary {
+    --kpi-color: #64748b;
+}
+
+.octo-ui main .octo-kpi-card > .card-body {
+    padding: 17px 20px;
+}
+
+.octo-ui main .octo-kpi-card > .card-body > :first-child {
+    color: var(--kpi-color) !important;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .45px;
+    margin-bottom: 6px;
+}
+
+.octo-ui main .octo-kpi-card > .card-body > h1,
+.octo-ui main .octo-kpi-card > .card-body > h2,
+.octo-ui main .octo-kpi-card > .card-body > h3,
+.octo-ui main .octo-kpi-card > .card-body > h4 {
+    color: #172033 !important;
+    font-size: 30px;
+    font-weight: 700;
+    line-height: 1.35;
+    letter-spacing: -.5px;
+    margin-bottom: 0;
+}
+
+/* Preserve existing warehouse receiving colors */
+
+.octo-ui main .octo-receiving .metric-card {
+    border-left: 4px solid var(--metric-color) !important;
+}
+
+/* Dashboard metric compatibility */
+
+.octo-ui main .card.border-left-primary,
+.octo-ui main .card.border-start-primary {
+    border-left: 4px solid #2563eb !important;
+}
+
+.octo-ui main .card.border-left-success,
+.octo-ui main .card.border-start-success {
+    border-left: 4px solid #059669 !important;
+}
+
+.octo-ui main .card.border-left-danger,
+.octo-ui main .card.border-start-danger {
+    border-left: 4px solid #dc2626 !important;
+}
+
+.octo-ui main .card.border-left-warning,
+.octo-ui main .card.border-start-warning {
+    border-left: 4px solid #d97706 !important;
+}
+
+.octo-ui main .card.border-left-info,
+.octo-ui main .card.border-start-info {
+    border-left: 4px solid #0891b2 !important;
+}
+
+@media (max-width: 767px) {
+
+    .octo-ui main .octo-kpi-card > .card-body {
+        padding: 14px 16px;
+    }
+
+    .octo-ui main .octo-kpi-card > .card-body > h3 {
+        font-size: 25px;
+    }
+}
+
+/* END OCTO KPI COLOR SYSTEM V2 */
+
+/* OCTO DASHBOARD KPI SYSTEM V3 */
+
+.octo-ui main .octo-kpi-card .metric-label {
+    color: var(--kpi-color) !important;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .45px;
+    margin-bottom: 7px;
+}
+
+.octo-ui main .octo-kpi-card .metric-value {
+    color: #172033 !important;
+    font-size: 30px;
+    font-weight: 700;
+    line-height: 1.35;
+    letter-spacing: -.5px;
+    overflow-wrap: anywhere;
+}
+
+.octo-ui main .octo-kpi-card .pending-value {
+    color: #64748b !important;
+    font-size: 30px;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.octo-ui main .octo-kpi-card .card-body {
+    padding: 17px 20px;
+}
+
+.octo-ui main .octo-kpi-card .small {
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.octo-ui main .section-title {
+    color: #172033;
+    font-size: 16px;
+    font-weight: 700;
+    margin-top: 24px;
+    margin-bottom: 15px;
+}
+
+@media (max-width: 767px) {
+
+    .octo-ui main .octo-kpi-card .metric-value,
+    .octo-ui main .octo-kpi-card .pending-value {
+        font-size: 25px;
+    }
+
+    .octo-ui main .octo-kpi-card .card-body {
+        padding: 14px 16px;
+    }
+}
+
+/* END OCTO DASHBOARD KPI SYSTEM V3 */

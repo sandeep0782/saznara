@@ -1,0 +1,637 @@
+{% extends "base/main.html" %}
+
+{% block content %}
+
+<div class="container-fluid px-4 py-4">
+
+    <div class="d-flex flex-wrap justify-content-between
+                align-items-center gap-3 mb-4">
+
+        <div>
+
+            <h3 class="mb-1">Warehouse Management</h3>
+
+            <div class="text-muted">
+                Manage seller-wise physical warehouse locations.
+            </div>
+
+        </div>
+
+        <div class="d-flex gap-2">
+
+            <a href="{% url 'octo_returns' %}"
+               class="btn btn-outline-secondary">
+
+                Returns & RTO
+
+            </a>
+
+            <a href="{% url 'octo_warehouse_receiving' %}"
+               class="btn btn-outline-secondary">
+
+                Warehouse Receiving
+
+            </a>
+
+            <a href="{% url 'octo_warehouses' %}#warehouse-form"
+               class="btn btn-primary">
+
+                + Add Warehouse
+
+            </a>
+
+        </div>
+
+    </div>
+
+    {% for message in messages %}
+
+        <div class="alert
+                    {% if message.tags == 'error' %}
+                        alert-danger
+                    {% else %}
+                        alert-{{ message.tags|default:'info' }}
+                    {% endif %}">
+
+            {{ message }}
+
+        </div>
+
+    {% endfor %}
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-md-4">
+
+            <div class="card shadow-sm h-100 octo-kpi-card octo-kpi-primary">
+
+                <div class="card-body">
+
+                    <div class="text-muted">
+                        Total Warehouses
+                    </div>
+
+                    <h3 class="mb-0">
+                        {{ total_warehouses }}
+                    </h3>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="col-md-4">
+
+            <div class="card shadow-sm h-100 octo-kpi-card octo-kpi-success">
+
+                <div class="card-body">
+
+                    <div class="text-muted">
+                        Active Warehouses
+                    </div>
+
+                    <h3 class="text-success mb-0">
+                        {{ active_warehouses }}
+                    </h3>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="col-md-4">
+
+            <div class="card shadow-sm h-100 octo-kpi-card octo-kpi-secondary">
+
+                <div class="card-body">
+
+                    <div class="text-muted">
+                        Inactive Warehouses
+                    </div>
+
+                    <h3 class="text-danger mb-0">
+                        {{ inactive_warehouses }}
+                    </h3>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <div class="card shadow-sm mb-4"
+         id="warehouse-form">
+
+        <div class="card-header bg-transparent py-3">
+
+            <h5 class="mb-0">
+
+                {% if editing %}
+                    Edit Warehouse
+                {% else %}
+                    Add Warehouse
+                {% endif %}
+
+            </h5>
+
+        </div>
+
+        <div class="card-body">
+
+            <form method="post">
+
+                {% csrf_token %}
+
+                {% if editing %}
+
+                    <input type="hidden"
+                           name="action"
+                           value="update">
+
+                    <input type="hidden"
+                           name="warehouse_id"
+                           value="{{ editing.pk }}">
+
+                    <div class="alert alert-info small">
+
+                        Seller ownership and warehouse code
+                        cannot be changed after creation.
+
+                    </div>
+
+                {% else %}
+
+                    <input type="hidden"
+                           name="action"
+                           value="create">
+
+                {% endif %}
+
+                {% if form.non_field_errors %}
+
+                    <div class="alert alert-danger">
+
+                        {{ form.non_field_errors }}
+
+                    </div>
+
+                {% endif %}
+
+                <div class="row g-3">
+
+                    {% for field in form %}
+
+                        <div class="
+                            {% if field.name == 'address' %}
+                                col-12
+                            {% else %}
+                                col-lg-4 col-md-6
+                            {% endif %}
+                        ">
+
+                            {% if field.name == 'is_active' %}
+
+                                <div class="form-check mt-3">
+
+                                    {{ field }}
+
+                                    <label class="form-check-label"
+                                           for="{{ field.id_for_label }}">
+
+                                        Active Warehouse
+
+                                    </label>
+
+                                </div>
+
+                            {% else %}
+
+                                <label class="form-label fw-semibold"
+                                       for="{{ field.id_for_label }}">
+
+                                    {{ field.label }}
+
+                                    {% if field.field.required %}
+                                        <span class="text-danger">*</span>
+                                    {% endif %}
+
+                                </label>
+
+                                {{ field }}
+
+                            {% endif %}
+
+                            {% for error in field.errors %}
+
+                                <div class="small text-danger mt-1">
+                                    {{ error }}
+                                </div>
+
+                            {% endfor %}
+
+                            {% if field.help_text %}
+
+                                <div class="form-text">
+                                    {{ field.help_text }}
+                                </div>
+
+                            {% endif %}
+
+                        </div>
+
+                    {% endfor %}
+
+                </div>
+
+                <div class="d-flex gap-2 mt-4">
+
+                    <button type="submit"
+                            class="btn btn-primary">
+
+                        {% if editing %}
+                            Update Warehouse
+                        {% else %}
+                            Create Warehouse
+                        {% endif %}
+
+                    </button>
+
+                    {% if editing %}
+
+                        <a href="{% url 'octo_warehouses' %}"
+                           class="btn btn-outline-secondary">
+
+                            Cancel
+
+                        </a>
+
+                    {% endif %}
+
+                </div>
+
+            </form>
+
+        </div>
+
+    </div>
+
+    <div class="card shadow-sm">
+
+        <div class="card-header bg-transparent py-3">
+
+            <h5 class="mb-0">Warehouse List</h5>
+
+        </div>
+
+        <div class="card-body">
+
+            <form method="get"
+                  class="row g-3 align-items-end mb-4">
+
+                <div class="col-lg-4">
+
+                    <label class="form-label">
+                        Search
+                    </label>
+
+                    <input type="search"
+                           name="q"
+                           value="{{ search }}"
+                           maxlength="200"
+                           class="form-control"
+                           placeholder="Code, name, city, PIN or seller">
+
+                </div>
+
+                <div class="col-lg-3">
+
+                    <label class="form-label">
+                        Seller
+                    </label>
+
+                    <select name="seller"
+                            class="form-select">
+
+                        <option value="">All Sellers</option>
+
+                        {% for seller in sellers %}
+
+                            <option value="{{ seller.pk }}"
+                                {% if selected_seller == seller.pk|stringformat:"s" %}
+                                    selected
+                                {% endif %}>
+
+                                {{ seller.company }}
+
+                            </option>
+
+                        {% endfor %}
+
+                    </select>
+
+                </div>
+
+                <div class="col-lg-3">
+
+                    <label class="form-label">
+                        Status
+                    </label>
+
+                    <select name="status"
+                            class="form-select">
+
+                        <option value="">All Statuses</option>
+
+                        <option value="active"
+                            {% if selected_status == 'active' %}
+                                selected
+                            {% endif %}>
+
+                            Active
+
+                        </option>
+
+                        <option value="inactive"
+                            {% if selected_status == 'inactive' %}
+                                selected
+                            {% endif %}>
+
+                            Inactive
+
+                        </option>
+
+                    </select>
+
+                </div>
+
+                <div class="col-lg-2 d-flex gap-2">
+
+                    <button type="submit"
+                            class="btn btn-primary">
+
+                        Filter
+
+                    </button>
+
+                    <a href="{% url 'octo_warehouses' %}"
+                       class="btn btn-outline-secondary">
+
+                        Reset
+
+                    </a>
+
+                </div>
+
+            </form>
+
+            {% if filter_error %}
+
+                <div class="alert alert-warning">
+
+                    {{ filter_error }}
+
+                </div>
+
+            {% endif %}
+
+            <div class="table-responsive">
+
+                <table class="table table-hover
+                              table-bordered align-middle mb-0">
+
+                    <thead class="table-light">
+
+                        <tr>
+
+                            <th>Code</th>
+                            <th>Warehouse</th>
+                            <th>Seller</th>
+                            <th>Location</th>
+                            <th>Contact</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+
+                        </tr>
+
+                    </thead>
+
+                    <tbody>
+
+                        {% for warehouse in page_obj %}
+
+                            <tr>
+
+                                <td class="fw-bold text-nowrap">
+                                    {{ warehouse.code }}
+                                </td>
+
+                                <td>
+
+                                    <div class="fw-semibold">
+                                        {{ warehouse.name }}
+                                    </div>
+
+                                    {% if warehouse.address %}
+
+                                        <div class="small text-muted">
+                                            {{ warehouse.address }}
+                                        </div>
+
+                                    {% endif %}
+
+                                </td>
+
+                                <td>
+                                    {{ warehouse.seller.company }}
+                                </td>
+
+                                <td>
+
+                                    {{ warehouse.city|default:"—" }}
+
+                                    <div class="small text-muted">
+
+                                        {{ warehouse.state }}
+                                        {{ warehouse.pin_code }}
+
+                                    </div>
+
+                                </td>
+
+                                <td>
+
+                                    {{ warehouse.contact_person|default:"—" }}
+
+                                    <div class="small text-muted">
+
+                                        {{ warehouse.mobile_number }}
+
+                                    </div>
+
+                                </td>
+
+                                <td>
+
+                                    {% if warehouse.is_active %}
+
+                                        <span class="badge bg-success">
+                                            Active
+                                        </span>
+
+                                    {% else %}
+
+                                        <span class="badge bg-secondary">
+                                            Inactive
+                                        </span>
+
+                                    {% endif %}
+
+                                </td>
+
+                                <td>
+
+                                    <div class="d-flex gap-2">
+
+                                        <a href="?edit={{ warehouse.pk }}#warehouse-form"
+                                           class="btn btn-sm btn-outline-primary">
+
+                                            Edit
+
+                                        </a>
+
+                                        <form method="post"
+                                              onsubmit="return confirm('Change warehouse status?');">
+
+                                            {% csrf_token %}
+
+                                            <input type="hidden"
+                                                   name="warehouse_id"
+                                                   value="{{ warehouse.pk }}">
+
+                                            {% if warehouse.is_active %}
+
+                                                <input type="hidden"
+                                                       name="action"
+                                                       value="deactivate">
+
+                                                <button type="submit"
+                                                        class="btn btn-sm btn-outline-danger">
+
+                                                    Deactivate
+
+                                                </button>
+
+                                            {% else %}
+
+                                                <input type="hidden"
+                                                       name="action"
+                                                       value="activate">
+
+                                                <button type="submit"
+                                                        class="btn btn-sm btn-outline-success">
+
+                                                    Activate
+
+                                                </button>
+
+                                            {% endif %}
+
+                                        </form>
+
+                                    </div>
+
+                                </td>
+
+                            </tr>
+
+                        {% empty %}
+
+                            <tr>
+
+                                <td colspan="7"
+                                    class="text-center py-5">
+
+                                    <h6>No warehouses found</h6>
+
+                                    <div class="text-muted small">
+
+                                        Create a warehouse or change your filters.
+
+                                    </div>
+
+                                </td>
+
+                            </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+            <div class="d-flex flex-wrap
+                        justify-content-between
+                        align-items-center gap-2 mt-3">
+
+                <div class="small text-muted">
+
+                    {{ total_warehouses }} warehouse(s) found
+
+                </div>
+
+                <div class="d-flex gap-2 align-items-center">
+
+                    {% if page_obj.has_previous %}
+
+                        <a class="btn btn-sm btn-outline-secondary"
+                           href="?{{ filter_query }}&page={{ page_obj.previous_page_number }}">
+
+                            Previous
+
+                        </a>
+
+                    {% endif %}
+
+                    <span class="small">
+
+                        Page {{ page_obj.number }}
+                        of {{ page_obj.paginator.num_pages }}
+
+                    </span>
+
+                    {% if page_obj.has_next %}
+
+                        <a class="btn btn-sm btn-outline-secondary"
+                           href="?{{ filter_query }}&page={{ page_obj.next_page_number }}">
+
+                            Next
+
+                        </a>
+
+                    {% endif %}
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <div class="small text-muted mt-3">
+
+        Warehouse master records define physical locations.
+        Creating a warehouse does not create inventory.
+        Permanent warehouse deletion is not supported.
+
+    </div>
+
+</div>
+
+{% endblock %}

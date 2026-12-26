@@ -1,0 +1,77 @@
+{% if amazon_totals.items %}
+
+{% for group in amazon_totals.groups %}
+
+<div class="col-12">
+
+    <div class="card h-100 octo-kpi-card octo-kpi-purple">
+
+        <div class="card-body">
+
+            <div class="d-flex flex-wrap justify-content-between
+                        align-items-center mb-3">
+
+                <h5 class="mb-1">Amazon Reported Values</h5>
+
+                <small class="text-muted">
+                    {{ group.currency }} |
+                    {{ group.items }} order lines
+                </small>
+
+            </div>
+
+            <div class="row g-3">
+
+                {% for label, value in group.metrics %}
+
+                <div class="col-xl-2 col-md-4 col-6">
+
+                    <div class="text-muted small">
+                        {{ label }}
+                    </div>
+
+                    <h5 class="mb-0 mt-1">
+
+                        {% if value != None %}
+
+                            {% if group.currency == "INR" %}
+                                ₹{{ value|floatformat:2 }}
+                            {% else %}
+                                {{ group.currency }} {{ value|floatformat:2 }}
+                            {% endif %}
+
+                        {% else %}
+
+                            —
+
+                        {% endif %}
+
+                    </h5>
+
+                </div>
+
+                {% endfor %}
+
+            </div>
+
+            <hr>
+
+            <div class="small text-muted">
+
+                Reported prices: {{ group.priced_items }} |
+                Missing prices: {{ group.missing_item_price }}.
+
+                Amounts are from uploaded order reports,
+                not confirmed settlements or profit.
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endfor %}
+
+{% endif %}

@@ -193,3 +193,19 @@ STORAGES = {
         "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
     },
 }
+
+
+# ==========================
+# OCTO Private Report Storage
+# ==========================
+
+OCTO_PRIVATE_ROOT = BASE_DIR / "private_media"
+
+STORAGES["octo_private"] = {
+    "BACKEND": "main.octo_storage.OctoPrivateStorage",
+    "OPTIONS": {
+        "location": OCTO_PRIVATE_ROOT,
+        "file_permissions_mode": 0o600,
+        "directory_permissions_mode": 0o700,
+    },
+}

@@ -1,0 +1,302 @@
+{% extends 'base/main.html' %}
+
+{% block content %}
+<div class="container-fluid px-4 py-4">
+
+    <h1 class="mb-1">Marketplace Orders</h1>
+    <p class="text-muted">
+        Order performance from uploaded marketplace reports
+    </p>
+
+    <div class="d-flex flex-wrap gap-2 mb-4">
+        <a href="{% url 'octo_dashboard' %}"
+           class="btn btn-outline-primary">Dashboard</a>
+        <a href="{% url 'octo_orders' %}"
+           class="btn btn-primary">Orders</a>
+        <a href="{% url 'octo_marketplace_accounts' %}"
+           class="btn btn-outline-primary">Accounts</a>
+        <a href="{% url 'octo_reports' %}"
+           class="btn btn-outline-primary">Reports</a>
+    </div>
+
+    <div class="alert alert-light border">
+        <strong>Report-based order data</strong>
+        <div class="small text-muted">
+            Currently supports Meesho order reports.
+            Statuses reflect uploaded reports, not live tracking.
+            Physical returns and payments are verified separately.
+        </div>
+    </div>
+
+    {% if filter_error %}
+    <div class="alert alert-danger">{{ filter_error }}</div>
+    {% endif %}
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-3">
+
+                <div class="col-lg-3 col-md-6">
+                    <label class="form-label">Marketplace Account</label>
+                    <select name="account" class="form-select">
+                        <option value="">All Accounts</option>
+                        {% for account in accounts %}
+                        <option value="{{ account.id }}"
+                        {% if selected_account == account.id|stringformat:"s" %}
+                        selected
+                        {% endif %}>
+                            {{ account.marketplace }} -
+                            {{ account.account_name }}
+                            ({{ account.seller.company }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-lg-2 col-md-6">
+                    <label class="form-label">Status</label>
+                    <select name="status" class="form-select">
+                        <option value="">All Statuses</option>
+                        {% for value, label in status_choices %}
+                        <option value="{{ value }}"
+                        {% if selected_status == value %}selected{% endif %}>
+                            {{ label }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-lg-2 col-md-6">
+                    <label class="form-label">From Date</label>
+                    <input type="date" name="date_from"
+                           value="{{ date_from }}" class="form-control">
+                </div>
+
+                <div class="col-lg-2 col-md-6">
+                    <label class="form-label">To Date</label>
+                    <input type="date" name="date_to"
+                           value="{{ date_to }}" class="form-control">
+                </div>
+
+                <div class="col-lg-3">
+                    <label class="form-label">Search</label>
+                    <input type="text" name="q"
+                           value="{{ search }}"
+                           placeholder="Order ID, SKU, Product"
+                           class="form-control">
+                </div>
+
+                <div class="col-12">
+                    <button class="btn btn-primary">Apply Filters</button>
+                    <a href="{% url 'octo_orders' %}"
+                       class="btn btn-outline-secondary">Reset</a>
+                </div>
+
+            </form>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-xl-3 col-md-6">
+            <div class="card shadow-sm h-100 octo-kpi-card octo-kpi-primary">
+                <div class="card-body">
+                    <div class="text-muted">Total Sub-orders</div>
+                    <h2>{{ total_orders }}</h2>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="card shadow-sm h-100 octo-kpi-card octo-kpi-info">
+                <div class="card-body">
+                    <div class="text-muted">Reported Units</div>
+                    <h2>{{ total_units }}</h2>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="card shadow-sm h-100 octo-kpi-card octo-kpi-success">
+                <div class="card-body">
+                    <div class="text-muted">Delivered</div>
+                    <h2 class="text-success">{{ delivered }}</h2>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="card shadow-sm h-100 octo-kpi-card octo-kpi-warning">
+                <div class="card-body">
+                    <div class="text-muted">Cancelled</div>
+                    <h2 class="text-danger">{{ cancelled }}</h2>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="card shadow-sm h-100 octo-kpi-card octo-kpi-danger">
+                <div class="card-body">
+                    <div class="text-muted">RTO Complete</div>
+                    <h2 class="text-warning">{{ rto_complete }}</h2>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="card shadow-sm h-100 octo-kpi-card octo-kpi-warning">
+                <div class="card-body">
+                    <div class="text-muted">RTO Locked</div>
+                    <h2>{{ rto_locked }}</h2>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="card shadow-sm h-100 octo-kpi-card octo-kpi-info">
+                <div class="card-body">
+                    <div class="text-muted">Shipped</div>
+                    <h2>{{ shipped }}</h2>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted">Other Statuses</div>
+                    <div>RTO OFD: <strong>{{ rto_ofd }}</strong></div>
+                    <div>Lost: <strong>{{ lost }}</strong></div>
+                    <div>Unknown: <strong>{{ unknown }}</strong></div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    {% if invalid_rows or conflicting_orders %}
+    <div class="alert alert-warning">
+        Invalid rows: {{ invalid_rows }}.
+        Conflicting orders excluded: {{ conflicting_orders }}.
+        Review the source reports before reconciliation.
+    </div>
+    {% endif %}
+
+    <div class="card shadow-sm mb-4">
+
+        <div class="card-header bg-white py-3">
+            <strong>Order Details</strong>
+            <div class="small text-muted">
+                {{ total_orders }} sub-orders |
+                {{ recognized_reports }} recognized reports |
+                {{ repeated_rows }} repeated references
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover table-bordered mb-0 align-middle">
+
+                <thead class="table-light">
+                    <tr>
+                        <th>Date</th>
+                        <th>Account</th>
+                        <th>Sub-order No.</th>
+                        <th>SKU</th>
+                        <th>Product</th>
+                        <th>Size</th>
+                        <th>Status</th>
+                        <th class="text-end">Qty</th>
+                        <th class="text-end">Listed Price*</th>
+                        <th class="text-end">Discounted Price*</th>
+                        <th>Source</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for order in page_obj %}
+                    <tr>
+                        <td class="text-nowrap">
+                            {{ order.order_date|date:"d M Y" }}
+                        </td>
+                        <td>{{ order.account_name }}</td>
+                        <td>{{ order.marketplace_order_id }}</td>
+                        <td>{{ order.seller_sku }}</td>
+                        <td style="min-width:220px">
+                            {{ order.product_name }}
+                        </td>
+                        <td>{{ order.size }}</td>
+                        <td class="text-nowrap">
+                            {% if order.status == 'delivered' %}
+                            <span class="badge bg-success">
+                            {% elif order.status == 'cancelled' %}
+                            <span class="badge bg-danger">
+                            {% else %}
+                            <span class="badge bg-secondary">
+                            {% endif %}
+                                {{ order.status_label }}
+                            </span>
+                        </td>
+                        <td class="text-end">{{ order.quantity }}</td>
+                        <td class="text-end">
+                            {{ order.supplier_listed_price|default_if_none:"—" }}
+                        </td>
+                        <td class="text-end">
+                            {{ order.supplier_discounted_price|default_if_none:"—" }}
+                        </td>
+                        <td class="text-nowrap">
+                            <a href="{% url 'octo_report_detail' order.batch_id %}">
+                                Report #{{ order.batch_id }}
+                            </a>
+                            <div class="small text-muted">
+                                Row {{ order.row_number }}
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="11" class="text-center py-5 text-muted">
+                            No orders match the selected filters.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+
+            </table>
+        </div>
+
+        <div class="card-footer bg-white">
+            <div class="d-flex justify-content-between align-items-center">
+
+                <span class="small text-muted">
+                    Page {{ page_obj.number }}
+                    of {{ page_obj.paginator.num_pages }}
+                </span>
+
+                <div class="d-flex gap-2">
+                    {% if page_obj.has_previous %}
+                    <a class="btn btn-sm btn-outline-primary"
+                       href="?{% if filter_query %}{{ filter_query }}&amp;{% endif %}page={{ page_obj.previous_page_number }}">
+                        Previous
+                    </a>
+                    {% endif %}
+
+                    {% if page_obj.has_next %}
+                    <a class="btn btn-sm btn-outline-primary"
+                       href="?{% if filter_query %}{{ filter_query }}&amp;{% endif %}page={{ page_obj.next_page_number }}">
+                        Next
+                    </a>
+                    {% endif %}
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <p class="small text-muted">
+        * Prices are original reported supplier price values in INR.
+        Unit versus line price basis is not yet verified.
+        These values are not confirmed revenue or payments.
+    </p>
+
+</div>
+{% endblock %}

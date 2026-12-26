@@ -3,11 +3,78 @@
         <div class="sb-sidenav-menu">
             <div class="nav">
                 <div class="sb-sidenav-menu-heading">Core</div>
-                <a class="nav-link" href="/">
+                <a class="nav-link {% if request.resolver_match.url_name == 'home' or request.resolver_match.url_name == 'octo_dashboard' %}active{% endif %}" href="{% url 'home' %}">
                     <div class="sb-nav-link-icon"><i
                             class="fas fa-tachometer-alt"></i></div>
                     Dashboard
                 </a>
+
+
+                {% if request.user.is_authenticated %}
+                <div class="sb-sidenav-menu-heading">Marketplace</div>
+
+
+
+                <a class="nav-link {% if request.resolver_match.url_name == 'octo_orders' %}active{% endif %}"
+                   href="{% url 'octo_orders' %}">
+                    <div class="sb-nav-link-icon">
+                        <i class="fas fa-shopping-bag"></i>
+                    </div>
+                    Orders
+                </a>
+
+                <a class="nav-link {% if request.resolver_match.url_name == 'octo_returns' %}active{% endif %}"
+                   href="{% url 'octo_returns' %}">
+                    <div class="sb-nav-link-icon">
+                        <i class="fas fa-undo-alt"></i>
+                    </div>
+                    Actual Returns &amp; RTO
+                </a>
+
+                <a class="nav-link {% if request.resolver_match.url_name == 'octo_return_reconciliation' %}active{% endif %}"
+                   href="{% url 'octo_return_reconciliation' %}">
+                    <div class="sb-nav-link-icon">
+                        <i class="fas fa-exchange-alt"></i>
+                    </div>
+                    Marketplace vs Actual
+                </a>
+
+                {% if request.user.is_superuser %}
+
+                <a class="nav-link {% if request.resolver_match.url_name == 'octo_warehouses' %}active{% endif %}"
+                   href="{% url 'octo_warehouses' %}">
+                    <div class="sb-nav-link-icon">
+                        <i class="fas fa-warehouse"></i>
+                    </div>
+                    Warehouse Master
+                </a>
+
+                <a class="nav-link {% if request.resolver_match.url_name == 'octo_warehouse_receiving' %}active{% endif %}"
+                   href="{% url 'octo_warehouse_receiving' %}">
+                    <div class="sb-nav-link-icon">
+                        <i class="fas fa-barcode"></i>
+                    </div>
+                    Warehouse Receiving
+                </a>
+                {% endif %}
+
+
+                <a class="nav-link {% if request.resolver_match.url_name == 'octo_marketplace_accounts' or request.resolver_match.url_name == 'octo_account_edit' %}active{% endif %}"
+                   href="{% url 'octo_marketplace_accounts' %}">
+                    <div class="sb-nav-link-icon">
+                        <i class="fas fa-store"></i>
+                    </div>
+                    Accounts
+                </a>
+
+                <a class="nav-link {% if request.resolver_match.url_name == 'octo_reports' or request.resolver_match.url_name == 'octo_report_detail' %}active{% endif %}"
+                   href="{% url 'octo_reports' %}">
+                    <div class="sb-nav-link-icon">
+                        <i class="fas fa-file-alt"></i>
+                    </div>
+                    Reports
+                </a>
+                {% endif %}
 
                 <div class="sb-sidenav-menu-heading">SKU</div>
                 <a class="nav-link" href="{% url 'view_sku' %}">
@@ -148,7 +215,7 @@
                             href="{% url 'download_database' %}">Backup </a>
                     </nav>
                 </div>
-                
+
                 <a class="nav-link" href="charts.html">
                     <div class="sb-nav-link-icon"><i
                             class="fas fa-chart-area"></i></div>

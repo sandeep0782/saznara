@@ -1,0 +1,602 @@
+{% extends 'base/main.html' %}
+
+{% block content %}
+<div class="container-fluid px-4">
+
+    <div class="d-flex justify-content-between align-items-center mt-4 mb-4">
+        <div>
+            <h1 class="mb-1">Marketplace Reports</h1>
+            <p class="text-muted mb-0">
+                Upload and preserve original marketplace reports
+            </p>
+        </div>
+
+        
+        <div class="d-flex align-items-center gap-3 flex-wrap">
+
+            <span class="badge bg-primary">
+                {% if is_octo_admin %}
+                    Admin View
+                {% else %}
+                    Seller View
+                {% endif %}
+            </span>
+
+            <button type="button"
+                    class="btn btn-primary"
+                    data-bs-toggle="modal"
+                    data-bs-target="#marketplaceReportModal">
+                <i class="fas fa-upload me-1"></i>
+                Upload Report
+            </button>
+
+        </div>
+
+    </div>
+
+    <div class="d-flex gap-2 flex-wrap mb-4">
+        <a href="{% url 'octo_dashboard' %}"
+           class="btn btn-outline-primary">
+            Dashboard
+        </a>
+
+        <a href="{% url 'octo_marketplace_accounts' %}"
+           class="btn btn-outline-primary">
+            Accounts
+        </a>
+
+        <a href="{% url 'octo_reports' %}"
+           class="btn btn-primary">
+            Reports
+        </a>
+    </div>
+
+    {% for message in messages %}
+        <div class="alert alert-info">
+            {{ message }}
+        </div>
+    {% endfor %}
+
+    <div class="modal fade"
+         id="marketplaceReportModal"
+         tabindex="-1"
+         aria-labelledby="marketplaceReportModalLabel"
+         aria-hidden="true">
+
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+
+            <div class="modal-content border-0 shadow">
+
+                <div class="modal-header px-4 py-3">
+
+                    <div>
+
+                        <h5 class="modal-title fw-semibold"
+                            id="marketplaceReportModalLabel">
+                            Upload Marketplace Report
+                        </h5>
+
+                        <div class="small text-muted mt-1">
+                            Upload and preserve original marketplace reports.
+                        </div>
+
+                    </div>
+
+                    <button type="button"
+                            class="btn-close"
+                            data-bs-dismiss="modal"
+                            aria-label="Close">
+                    </button>
+
+                </div>
+
+                {% if has_active_accounts %}
+
+                <div class="modal-body p-4">
+
+                    <form method="post"
+                          action="{% url 'octo_reports' %}"
+                          enctype="multipart/form-data"
+                          id="marketplaceReportUploadForm">
+
+                        {% csrf_token %}
+
+                        {% for error in form.non_field_errors %}
+                            <div class="alert alert-danger">
+                                {{ error }}
+                            </div>
+                        {% endfor %}
+
+                        <div class="row g-3">
+
+                            {% for field in form %}
+
+                                <div class="{% if field.name == 'period_start' or field.name == 'period_end' %}col-md-6{% else %}col-12{% endif %}">
+
+                                    <label class="form-label fw-semibold"
+                                           for="{{ field.id_for_label }}">
+
+                                        {{ field.label }}
+
+                                        {% if field.field.required %}
+                                            <span class="text-danger">*</span>
+                                        {% else %}
+                                            <small class="text-muted fw-normal">
+                                                (Optional)
+                                            </small>
+                                        {% endif %}
+
+                                    </label>
+
+                                    {{ field }}
+
+                                    {% for error in field.errors %}
+                                        <div class="text-danger small mt-1">
+                                            {{ error }}
+                                        </div>
+                                    {% endfor %}
+
+                                    {% if field.name == 'report_file' %}
+                                        <div class="small text-muted mt-2">
+                                            Supported formats:
+                                            XLSX, XLS, XLSM, CSV, TSV and TXT.
+                                            Maximum file size: 50 MB.
+                                        </div>
+                                    {% endif %}
+
+                                </div>
+
+                            {% endfor %}
+
+                        </div>
+
+                        <div class="alert alert-light border mt-4 mb-0">
+
+                            <div class="d-flex gap-2">
+
+                                <i class="fas fa-info-circle text-primary mt-1"></i>
+
+                                <div class="small">
+
+                                    <strong>Automatic Report Recognition</strong>
+
+                                    <div class="mt-1 text-muted">
+                                        Automatic recognition supports
+                                        Meesho, Myntra, Flipkart, Amazon
+                                        and Nykaa order reports.
+                                        Select other report types manually
+                                        when required.
+                                    </div>
+
+                                </div>
+
+                            </div>
+
+                            <hr>
+
+                            <div class="d-flex gap-2">
+
+                                <i class="fas fa-shield-alt text-success mt-1"></i>
+
+                                <div class="small text-muted">
+                                    The original file and its raw data
+                                    will be preserved.
+                                    No business transactions will be
+                                    created during this upload.
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                    </form>
+
+                </div>
+
+                <div class="modal-footer px-4 py-3">
+
+                    <button type="button"
+                            class="btn btn-outline-secondary"
+                            data-bs-dismiss="modal">
+                        Cancel
+                    </button>
+
+                    <button type="submit"
+                            form="marketplaceReportUploadForm"
+                            class="btn btn-primary px-4">
+
+                        <i class="fas fa-upload me-1"></i>
+                        Upload &amp; Store Report
+
+                    </button>
+
+                </div>
+
+                {% else %}
+
+                <div class="modal-body p-4">
+
+                    <div class="alert alert-warning mb-0">
+                        No active marketplace accounts are available.
+                        Please contact your administrator.
+                    </div>
+
+                </div>
+
+                <div class="modal-footer">
+
+                    <button type="button"
+                            class="btn btn-outline-secondary"
+                            data-bs-dismiss="modal">
+                        Close
+                    </button>
+
+                </div>
+
+                {% endif %}
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <script>
+
+        document.addEventListener("DOMContentLoaded", function () {
+
+            const element = document.getElementById(
+                "marketplaceReportModal"
+            );
+
+            if (!element || typeof bootstrap === "undefined") {
+                return;
+            }
+
+            {% if form.errors %}
+                bootstrap.Modal.getOrCreateInstance(element).show();
+            {% endif %}
+
+            const form = document.getElementById(
+                "marketplaceReportUploadForm"
+            );
+
+            const submitButton = document.querySelector(
+                'button[form="marketplaceReportUploadForm"]'
+            );
+
+            if (form && submitButton) {
+
+                form.addEventListener("submit", function () {
+
+                    submitButton.disabled = true;
+
+                    submitButton.innerHTML =
+                        '<span class="spinner-border spinner-border-sm me-2" ' +
+                        'aria-hidden="true"></span>Uploading report...';
+
+                });
+
+                window.addEventListener("pageshow", function (event) {
+
+                    if (event.persisted) {
+
+                        submitButton.disabled = false;
+
+                        submitButton.innerHTML =
+                            '<i class="fas fa-upload me-1"></i>' +
+                            'Upload &amp; Store Report';
+
+                    }
+
+                });
+
+            }
+
+        });
+
+    </script>
+
+
+    <div class="card border-0 shadow-sm mb-4">
+
+        <div class="card-header bg-white py-3 d-flex justify-content-between">
+            <strong>Report Upload History</strong>
+            <span class="text-muted">
+                {{ report_count }} Reports
+            </span>
+        </div>
+
+        <div class="card-body">
+
+
+            <form method="get"
+                  action="{% url 'octo_reports' %}"
+                  class="border rounded p-3 mb-3">
+
+                <div class="row g-3">
+
+                    {% for field in filter_form %}
+
+                    <div class="{% if field.name == 'q' %}col-12{% else %}col-md-4 col-xl-3{% endif %}">
+
+                        <label class="form-label small fw-bold"
+                               for="{{ field.id_for_label }}">
+                            {{ field.label }}
+                        </label>
+
+                        {{ field }}
+
+                        {% for error in field.errors %}
+                            <div class="text-danger small">
+                                {{ error }}
+                            </div>
+                        {% endfor %}
+
+                    </div>
+
+                    {% endfor %}
+
+                </div>
+
+                {% for error in filter_form.non_field_errors %}
+                    <div class="text-danger small mt-2">
+                        {{ error }}
+                    </div>
+                {% endfor %}
+
+                <div class="d-flex flex-wrap gap-2 mt-3">
+
+                    <button type="submit"
+                            class="btn btn-primary btn-sm">
+                        Apply Filters
+                    </button>
+
+                    <a href="{% url 'octo_reports' %}"
+                       class="btn btn-outline-secondary btn-sm">
+                        Reset Filters
+                    </a>
+
+                </div>
+
+            </form>
+
+            <div class="text-muted small mb-3">
+                Showing {{ report_count }}
+                of {{ total_report_count }} reports
+            </div>
+
+            <div class="table-responsive">
+
+                <table class="table table-hover align-middle">
+
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Marketplace</th>
+                            <th>Seller / Account</th>
+                            <th>Report Type</th>
+                            <th>Original File</th>
+                            <th>Sheets</th>
+                            <th>Raw Rows</th>
+                            <th>Storage</th>
+                            <th>Processing</th>
+                            <th>Uploaded</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        {% for report in reports %}
+                        <tr>
+                            <td>#{{ report.id }}</td>
+
+                            <td>
+                                {{ report.marketplace_account.get_marketplace_display }}
+                            </td>
+
+                            <td>
+                                {{ report.marketplace_account.seller.company }}
+                                <div class="small text-muted">
+                                    {{ report.marketplace_account.account_name }}
+                                    ({{ report.marketplace_account.seller_account_id }})
+                                </div>
+                            </td>
+
+                            <td>
+                                {{ report.get_report_type_display }}
+                            </td>
+
+                            <td style="min-width: 220px; overflow-wrap: anywhere;">
+                                {{ report.file_name }}
+                                <div class="small text-muted">
+                                    {{ report.file_size|filesizeformat }}
+                                </div>
+                            </td>
+
+                            <td>{{ report.sheet_count }}</td>
+                            <td>{{ report.total_rows }}</td>
+
+                            <td>
+                                {% if report.status == 'completed' %}
+                                    <span class="badge bg-success">
+                                        Stored
+                                    </span>
+                                {% else %}
+                                    <span class="badge bg-secondary">
+                                        {{ report.get_status_display }}
+                                    </span>
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                {% if report.report_type != 'orders' %}
+                                    <span class="text-muted">Not applicable</span>
+
+                                {% elif report.marketplace_account.marketplace not in supported_order_processors %}
+                                    <span class="badge bg-secondary">Unsupported</span>
+
+                                {% elif report.processing_status == 'completed' %}
+                                    <span class="badge bg-success">Processed</span>
+
+                                {% elif report.processing_status == 'failed' %}
+                                    <span class="badge bg-danger">Failed</span>
+                                    {% if can_process_reports %}
+                                        <div class="small text-danger">
+                                            {{ report.processing_error.0.error }}
+                                        </div>
+                                    {% endif %}
+
+                                {% elif report.processing_status == 'processing' %}
+                                    <span class="badge bg-info">Processing</span>
+
+                                {% elif report.file_metadata.report_classification.header_only %}
+                                    <span class="badge bg-secondary">No order rows</span>
+
+                                {% elif report.status == 'completed' %}
+                                    <span class="badge bg-warning text-dark">Pending</span>
+
+                                {% else %}
+                                    <span class="text-muted">Not ready</span>
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                {{ report.created_at|date:"d M Y H:i" }}
+                            </td>
+
+                            <td>
+
+                                <div class="d-inline-flex align-items-center gap-1 flex-nowrap">
+
+                                    {% if report.original_file and report.status == 'completed' %}
+
+                                    <a href="{% url 'octo_report_detail' report.id %}"
+                                       class="btn btn-sm btn-outline-primary d-inline-flex align-items-center justify-content-center"
+                                       style="width:34px;height:34px;"
+                                       title="View Report"
+                                       aria-label="View Report">
+                                        <i class="fas fa-eye"></i>
+                                    </a>
+
+                                    <a href="{% url 'octo_report_download' report.id %}"
+                                       class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center justify-content-center"
+                                       style="width:34px;height:34px;"
+                                       title="Download Report"
+                                       aria-label="Download Report">
+                                        <i class="fas fa-download"></i>
+                                    </a>
+
+                                    {% endif %}
+
+                                    {% if can_process_reports and report.report_type == 'orders' and report.status == 'completed' and report.marketplace_account.is_active and report.marketplace_account.marketplace in supported_order_processors %}
+                                    {% if report.processing_status != 'completed' and report.processing_status != 'processing' and not report.file_metadata.report_classification.header_only %}
+
+                                    <form method="post"
+                                          action="{% url 'octo_reports' %}"
+                                          class="m-0"
+                                          onsubmit="this.querySelector('button').disabled=true;">
+                                        {% csrf_token %}
+
+                                        <input type="hidden"
+                                               name="action"
+                                               value="process_report">
+
+                                        <input type="hidden"
+                                               name="batch_id"
+                                               value="{{ report.id }}">
+
+                                        <button type="submit"
+                                                class="btn btn-sm btn-outline-success"
+                                                title="Process Order Report">
+                                            <i class="fas fa-sync-alt"></i>
+                                            {% if report.processing_status == 'failed' %}
+                                                Retry
+                                            {% else %}
+                                                Process
+                                            {% endif %}
+                                        </button>
+                                    </form>
+
+                                    {% endif %}
+                                    {% endif %}
+
+                                    {% if is_octo_admin %}
+                                    {% if report.status != 'processing' and report.status != 'pending' %}
+
+                                    <form method="post"
+                                          action="{% url 'octo_report_delete' report.id %}"
+                                          class="m-0"
+                                          onsubmit="return confirm('Delete report #{{ report.id }}? The original file and raw data will be permanently removed. Dashboard totals may change. This action cannot be undone.');">
+
+                                        {% csrf_token %}
+
+                                        <button type="submit"
+                                                class="btn btn-sm btn-outline-danger d-inline-flex align-items-center justify-content-center"
+                                                style="width:34px;height:34px;"
+                                                title="Delete Report"
+                                                aria-label="Delete Report">
+                                            <i class="fas fa-trash-alt"></i>
+                                        </button>
+
+                                    </form>
+
+                                    {% endif %}
+                                    {% endif %}
+
+                                </div>
+                            </td>
+                        </tr>
+
+                        {% empty %}
+                        <tr>
+                            <td colspan="11"
+                                class="text-center text-muted py-5">
+                                No marketplace reports match the selected filters.
+                            </td>
+                        </tr>
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+            {% if page_obj.has_other_pages %}
+
+                <div class="d-flex justify-content-between align-items-center">
+
+                    {% if page_obj.has_previous %}
+                        <a href="?{% if filter_query %}{{ filter_query }}&amp;{% endif %}page={{ page_obj.previous_page_number }}"
+                           class="btn btn-sm btn-outline-primary">
+                            Previous
+                        </a>
+                    {% else %}
+                        <span></span>
+                    {% endif %}
+
+                    <span class="text-muted small">
+                        Page {{ page_obj.number }}
+                        of {{ page_obj.paginator.num_pages }}
+                    </span>
+
+                    {% if page_obj.has_next %}
+                        <a href="?{% if filter_query %}{{ filter_query }}&amp;{% endif %}page={{ page_obj.next_page_number }}"
+                           class="btn btn-sm btn-outline-primary">
+                            Next
+                        </a>
+                    {% else %}
+                        <span></span>
+                    {% endif %}
+
+                </div>
+
+            {% endif %}
+
+        </div>
+    </div>
+
+</div>
+{% endblock %}

@@ -19,8 +19,18 @@ from django.urls import path
 
 from .views import *
 
+from main.views import octo_warehouses
+
+from main.views import octo_return_reconciliation
+
 urlpatterns = [
-    path("", home, name="home"),
+    path(
+        "octo/warehouses/",
+        octo_warehouses,
+        name="octo_warehouses",
+    ),
+
+    path("", octo_dashboard, name="home"),
     path("add_vendor/", Change__Vendor, name="add_vendor"),
     path("vendor/change/<int:pid>/", Change__Vendor, name="change_vendor"),
     path("view_vendors/", View__Vendors, name="view_vendors"),
@@ -77,5 +87,110 @@ urlpatterns = [
         "meesho/stock-zero/<int:sku_id>/",
         meesho_stock_zero,
         name="meesho_stock_zero",
+    ),
+]
+
+
+# OCTO Marketplace Operations
+urlpatterns += [
+    path(
+        "octo/dashboard/",
+        octo_dashboard,
+        name="octo_dashboard",
+    ),
+    path(
+        "octo/accounts/",
+        octo_marketplace_accounts,
+        name="octo_marketplace_accounts",
+    ),
+]
+
+
+urlpatterns += [
+    path(
+        "octo/accounts/<int:account_id>/edit/",
+        octo_marketplace_accounts,
+        name="octo_account_edit",
+    ),
+    path(
+        "octo/accounts/<int:account_id>/action/",
+        octo_account_action,
+        name="octo_account_action",
+    ),
+]
+
+
+# OCTO Universal Reports
+urlpatterns += [
+    path(
+        "octo/reports/",
+        octo_reports,
+        name="octo_reports",
+    ),
+    path(
+        "octo/reports/<int:batch_id>/download/",
+        octo_report_download,
+        name="octo_report_download",
+    ),
+]
+
+
+urlpatterns += [
+    path(
+        "octo/reports/<int:batch_id>/",
+        octo_report_detail,
+        name="octo_report_detail",
+    ),
+]
+
+
+urlpatterns += [
+    path(
+        "octo/orders/",
+        octo_orders,
+        name="octo_orders",
+    ),
+]
+
+
+urlpatterns += [
+    path(
+        "octo/reports/<int:batch_id>/delete/",
+        octo_report_delete,
+        name="octo_report_delete",
+    ),
+]
+
+
+urlpatterns += [
+    path(
+        "octo/returns/",
+        octo_returns,
+        name="octo_returns",
+    ),
+
+    path(
+        "octo/return-reconciliation/",
+        octo_return_reconciliation,
+        name="octo_return_reconciliation",
+    ),
+
+]
+
+
+urlpatterns += [
+    path(
+        "octo/warehouse/receiving/",
+        octo_warehouse_receiving,
+        name="octo_warehouse_receiving",
+    ),
+]
+
+
+urlpatterns += [
+    path(
+        "octo/warehouse/receipts/<int:receipt_id>/",
+        octo_warehouse_receipt_detail,
+        name="octo_warehouse_receipt_detail",
     ),
 ]

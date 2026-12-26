@@ -1,0 +1,1122 @@
+{% extends 'base/main.html' %}
+
+{% block content %}
+
+<div class="container-fluid px-4 py-4 octo-combined-dashboard">
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+
+        <div>
+            <h1 class="mb-1">OCTO Marketplace Dashboard</h1>
+            <p class="text-muted mb-0">
+                Marketplace performance and processed order analytics
+            </p>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+
+            <a href="{% url 'octo_orders' %}"
+               class="btn btn-primary">
+                View Orders
+            </a>
+
+            <a href="{% url 'octo_returns' %}"
+               class="btn btn-outline-primary">
+                Returns
+            </a>
+
+            <a href="{% url 'octo_reports' %}"
+               class="btn btn-outline-primary">
+                Reports
+            </a>
+
+        </div>
+
+    </div>
+
+    {% if filter_error %}
+    <div class="alert alert-danger">
+        {{ filter_error }}
+    </div>
+    {% endif %}
+
+    <div class="card shadow-sm mb-4">
+
+        <div class="card-header">
+            <strong>Dashboard Filters</strong>
+        </div>
+
+        <div class="card-body">
+
+            <form method="get" class="row g-3">
+
+                <div class="col-xl-3 col-md-6">
+                    <label for="company" class="form-label">Company</label>
+                    <select id="company" name="company" class="form-select">
+
+                        <option value="">All Companies</option>
+
+                        {% for row in company_options %}
+                        <option value="{{ row.seller_id }}"
+                            {% if selected_company == row.seller_id|stringformat:"s" %}selected{% endif %}>
+                            {{ row.seller__company|default:row.seller_id }}
+                        </option>
+                        {% endfor %}
+
+                    </select>
+                </div>
+
+                <div class="col-xl-2 col-md-6">
+                    <label for="marketplace" class="form-label">Marketplace</label>
+
+                    <select id="marketplace" name="marketplace"
+                            class="form-select">
+
+                        <option value="">All Marketplaces</option>
+
+                        {% for marketplace in marketplace_options %}
+                        <option value="{{ marketplace }}"
+                            {% if selected_marketplace == marketplace %}selected{% endif %}>
+                            {{ marketplace }}
+                        </option>
+                        {% endfor %}
+
+                    </select>
+                </div>
+
+                <div class="col-xl-3 col-md-6">
+
+                    <label for="account" class="form-label">Account</label>
+
+                    <select id="account" name="account" class="form-select">
+
+                        <option value="">All Accounts</option>
+
+                        {% for account in account_options %}
+                        <option value="{{ account.id }}"
+                            {% if selected_account == account.id|stringformat:"s" %}selected{% endif %}>
+                            {{ account.marketplace }} -
+                            {{ account.account_name }}
+                            ({{ account.seller_account_id }})
+                        </option>
+                        {% endfor %}
+
+                    </select>
+
+                </div>
+
+                <div class="col-xl-2 col-md-6">
+                    <label for="date_from" class="form-label">From Date</label>
+                    <input id="date_from" type="date"
+                           name="date_from" value="{{ date_from }}"
+                           class="form-control">
+                </div>
+
+                <div class="col-xl-2 col-md-6">
+                    <label for="date_to" class="form-label">To Date</label>
+                    <input id="date_to" type="date"
+                           name="date_to" value="{{ date_to }}"
+                           class="form-control">
+                </div>
+
+                <div class="col-12 d-flex gap-2">
+
+                    <button class="btn btn-primary" type="submit">
+                        Apply Filters
+                    </button>
+
+                    <a href="{% url 'octo_dashboard' %}"
+                       class="btn btn-outline-secondary">
+                        Reset
+                    </a>
+
+                </div>
+
+            </form>
+
+        </div>
+
+    </div>
+
+    <div class="row g-3 mb-4">
+        
+    <div class="col-xl-3 col-lg-4 col-md-6 col-6">
+        <div class="card h-100 octo-kpi-card octo-kpi-primary">
+            <div class="card-body">
+                <div class="small text-muted mb-1">Total Orders</div>
+                <h2 class="mb-1">{{ total_orders }}</h2>
+                
+            </div>
+        </div>
+    </div>
+    
+
+    <div class="col-xl-3 col-lg-4 col-md-6 col-6">
+        <div class="card h-100 octo-kpi-card octo-kpi-info">
+            <div class="card-body">
+                <div class="small text-muted mb-1">Order Items</div>
+                <h2 class="mb-1">{{ total_items }}</h2>
+                
+            </div>
+        </div>
+    </div>
+    
+
+    <div class="col-xl-3 col-lg-4 col-md-6 col-6">
+        <div class="card h-100 octo-kpi-card octo-kpi-purple">
+            <div class="card-body">
+                <div class="small text-muted mb-1">Total Units</div>
+                <h2 class="mb-1">{{ total_units }}</h2>
+                <small class="text-muted">{{ assumed_quantity_items }} assumed quantity lines</small>
+            </div>
+        </div>
+    </div>
+    
+
+    <div class="col-xl-3 col-lg-4 col-md-6 col-6">
+        <div class="card h-100 octo-kpi-card octo-kpi-secondary">
+            <div class="card-body">
+                <div class="small text-muted mb-1">Marketplace Accounts</div>
+                <h2 class="mb-1">{{ account_count }}</h2>
+                <small class="text-muted">Accounts in selected scope</small>
+            </div>
+        </div>
+    </div>
+    
+
+    <div class="col-xl-3 col-lg-4 col-md-6 col-6">
+        <div class="card h-100 octo-kpi-card octo-kpi-success">
+            <div class="card-body">
+                <div class="small text-muted mb-1">Reported Delivered Lines</div>
+                <h2 class="mb-1">{{ delivered }}</h2>
+                
+            </div>
+        </div>
+    </div>
+    
+
+    <div class="col-xl-3 col-lg-4 col-md-6 col-6">
+        <div class="card h-100 octo-kpi-card octo-kpi-danger">
+            <div class="card-body">
+                <div class="small text-muted mb-1">Confirmed Cancelled Return Lines</div>
+                <h2 class="mb-1">{{ cancelled }}</h2>
+                
+            </div>
+        </div>
+    </div>
+    
+
+    <div class="col-xl-3 col-lg-4 col-md-6 col-6">
+        <div class="card h-100 octo-kpi-card octo-kpi-warning">
+            <div class="card-body">
+                <div class="small text-muted mb-1">Confirmed RTO Lines</div>
+                <h2 class="mb-1">{{ rto_items }}</h2>
+                <small class="text-muted">Completed warehouse QC</small>
+            </div>
+        </div>
+    </div>
+    
+
+    <div class="col-xl-3 col-lg-4 col-md-6 col-6">
+        <div class="card h-100 octo-kpi-card octo-kpi-warning">
+            <div class="card-body">
+                <div class="small text-muted mb-1">Confirmed Customer Return Lines</div>
+                <h2 class="mb-1">{{ customer_return }}</h2>
+                <small class="text-muted">Completed warehouse QC</small>
+            </div>
+        </div>
+    </div>
+    
+
+    <div class="col-xl-3 col-lg-4 col-md-6 col-6">
+        <div class="card h-100 octo-kpi-card octo-kpi-success">
+            <div class="card-body">
+                <div class="small text-muted mb-1">Reported Delivery Rate</div>
+                <h2 class="mb-1">{{ delivery_rate|floatformat:2 }}%</h2>
+                <small class="text-muted">Based on order items</small>
+            </div>
+        </div>
+    </div>
+    
+
+    <div class="col-xl-3 col-lg-4 col-md-6 col-6">
+        <div class="card h-100 octo-kpi-card octo-kpi-danger">
+            <div class="card-body">
+                <div class="small text-muted mb-1">Actual Cancelled Return Rate</div>
+                <h2 class="mb-1">{{ cancellation_rate|floatformat:2 }}%</h2>
+                <small class="text-muted">Based on order items</small>
+            </div>
+        </div>
+    </div>
+    
+
+    <div class="col-xl-3 col-lg-4 col-md-6 col-6">
+        <div class="card h-100 octo-kpi-card octo-kpi-warning">
+            <div class="card-body">
+                <div class="small text-muted mb-1">Actual RTO Rate</div>
+                <h2 class="mb-1">{{ rto_rate|floatformat:2 }}%</h2>
+                <small class="text-muted">Completed warehouse QC</small>
+            </div>
+        </div>
+    </div>
+    
+
+    <div class="col-xl-3 col-lg-4 col-md-6 col-6">
+        <div class="card h-100 octo-kpi-card octo-kpi-purple">
+            <div class="card-body">
+                <div class="small text-muted mb-1">Actual Customer Return Rate</div>
+                <h2 class="mb-1">{{ customer_return_rate|floatformat:2 }}%</h2>
+                <small class="text-muted">Completed warehouse QC</small>
+            </div>
+        </div>
+    </div>
+    
+
+    <div class="col-xl-3 col-lg-4 col-md-6 col-6">
+        <div class="card h-100 octo-kpi-card octo-kpi-success">
+            <div class="card-body">
+                <div class="small text-muted mb-1">Mapped Items</div>
+                <h2 class="mb-1">{{ mapped_items }}</h2>
+                
+            </div>
+        </div>
+    </div>
+    
+
+    <div class="col-xl-3 col-lg-4 col-md-6 col-6">
+        <div class="card h-100 octo-kpi-card octo-kpi-warning">
+            <div class="card-body">
+                <div class="small text-muted mb-1">Unmapped Items</div>
+                <h2 class="mb-1">{{ unmapped_items }}</h2>
+                
+            </div>
+        </div>
+    </div>
+    
+
+    <div class="col-xl-3 col-lg-4 col-md-6 col-6">
+        <div class="card h-100 octo-kpi-card octo-kpi-success">
+            <div class="card-body">
+                <div class="small text-muted mb-1">Mapping Coverage</div>
+                <h2 class="mb-1">{{ mapping_coverage|floatformat:2 }}%</h2>
+                
+            </div>
+        </div>
+    </div>
+    
+
+    <div class="col-xl-3 col-lg-4 col-md-6 col-6">
+        <div class="card h-100 octo-kpi-card octo-kpi-danger">
+            <div class="card-body">
+                <div class="small text-muted mb-1">Physically Received Units</div>
+                <h2 class="mb-1">{{ actual_returns.total.received }}</h2>
+                <small class="text-muted">Completed warehouse QC</small>
+            </div>
+        </div>
+    </div>
+    
+    </div>
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-xl-5">
+
+            <div class="card shadow-sm h-100">
+
+                <div class="card-header">
+                    <strong>Order & Actual Return Status</strong>
+                </div>
+
+                <div class="card-body">
+
+                    {% for row in status_summary %}
+
+                    <div class="mb-3">
+
+                        <div class="d-flex justify-content-between mb-1">
+                            <span>{{ row.label }}</span>
+                            <strong>
+                                {{ row.count }}
+                                ({{ row.percentage|floatformat:2 }}%)
+                            </strong>
+                        </div>
+
+                        <div class="progress" style="height:9px">
+
+                            <div class="progress-bar"
+                                 role="progressbar"
+                                 aria-label="{{ row.label }}"
+                                 aria-valuenow="{{ row.percentage|floatformat:'2u' }}"
+                                 aria-valuemin="0"
+                                 aria-valuemax="100"
+                                 style="width:{{ row.percentage|floatformat:'2u' }}%;background-color:{{ row.color }}">
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                    {% empty %}
+
+                    <p class="text-muted">No status data available.</p>
+
+                    {% endfor %}
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="col-xl-7">
+
+            <div class="card shadow-sm h-100">
+
+                <div class="card-header">
+                    <strong>Monthly Order Trend</strong>
+                </div>
+
+                <div class="card-body">
+
+                    {% if monthly_summary %}
+
+                    <div class="d-flex flex-wrap gap-3 mb-3 small">
+                        <span class="text-primary">● Order Items</span>
+                        <span class="text-success">● Reported Delivered</span>
+                        <span class="text-danger">● Actual Cancelled Returns</span>
+                        <span class="text-warning">● Actual RTO</span>
+                        <span style="color:#7c3aed">● Actual Customer Returns</span>
+                    </div>
+
+                    <div id="octoMonthlyChart"
+                         style="min-height:300px">
+                    </div>
+
+                    <noscript>
+                        <p>Enable JavaScript to view the chart.
+                           Monthly figures are available below.</p>
+                    </noscript>
+
+                    {% else %}
+
+                    <p class="text-muted">No monthly data available.</p>
+
+                    {% endif %}
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <div class="card shadow-sm mb-4">
+
+        <div class="card-header">
+            <strong>Marketplace Performance</strong>
+        </div>
+
+        <div class="table-responsive">
+
+            <table class="table table-hover mb-0 align-middle">
+
+                <thead class="table-light text-nowrap">
+                    <tr>
+                        <th>Marketplace</th>
+                        <th>Orders</th>
+                        <th>Items</th>
+                        <th>Units</th>
+                        <th>Reported Delivered</th>
+                        <th>Confirmed Cancelled Return Lines</th>
+                        <th>Confirmed RTO Lines</th>
+                        <th>Confirmed RTO Units</th>
+                        <th>Confirmed Customer Return Lines</th>
+                        <th>Customer Return Units</th>
+                        <th>Cancelled Return Units</th>
+                        <th>Reported Delivery Rate</th>
+                        <th>Actual RTO Rate</th>
+                        <th>Contribution</th>
+                        <th>Mapping Coverage</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for row in marketplace_summary %}
+
+                    <tr>
+                        <td><strong>{{ row.marketplace }}</strong></td>
+                        <td>{{ row.orders }}</td>
+                        <td>{{ row.items }}</td>
+                        <td>{{ row.units }}</td>
+                        <td class="text-success">{{ row.delivered }}</td>
+                        <td class="text-danger">{{ row.cancelled }}</td>
+                        <td class="text-warning">{{ row.rto_items }}</td>
+                        <td>{{ row.actual_rto_units }}</td>
+                        <td>{{ row.customer_return }}</td>
+                        <td>{{ row.actual_customer_return_units }}</td>
+                        <td>{{ row.actual_cancelled_units }}</td>
+                        <td>{{ row.delivery_rate|floatformat:2 }}%</td>
+                        <td>{{ row.rto_rate|floatformat:2 }}%</td>
+                        <td>{{ row.contribution|floatformat:2 }}%</td>
+                        <td>{{ row.mapping_coverage|floatformat:2 }}%</td>
+                    </tr>
+
+                    {% empty %}
+
+                    <tr>
+                        <td colspan="15" class="text-center py-4">
+                            No matching orders.
+                        </td>
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+    <div class="row g-3 mb-4">
+
+        {% if meesho_totals.items %}
+
+        <div class="col-lg-6">
+
+            <div class="card h-100 octo-kpi-card octo-kpi-purple">
+
+                <div class="card-body">
+
+                    <h5>Meesho Reported Values</h5>
+
+                    <div class="d-flex justify-content-between border-bottom py-3">
+                        <span>Supplier Listed Price</span>
+                        <strong>
+                            {% if meesho_totals.listed != None %}
+                            ₹{{ meesho_totals.listed|floatformat:2 }}
+                            {% else %}—{% endif %}
+                        </strong>
+                    </div>
+
+                    <div class="d-flex justify-content-between border-bottom py-3">
+                        <span>Supplier Discounted Price</span>
+                        <strong>
+                            {% if meesho_totals.discounted != None %}
+                            ₹{{ meesho_totals.discounted|floatformat:2 }}
+                            {% else %}—{% endif %}
+                        </strong>
+                    </div>
+
+                    <div class="small text-muted mt-3">
+                        Missing listed prices: {{ meesho_totals.missing_listed }} |
+                        Missing discounted prices: {{ meesho_totals.missing_discounted }}
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        {% endif %}
+
+        {% if myntra_totals.items %}
+
+        <div class="col-lg-6">
+
+            <div class="card h-100 octo-kpi-card octo-kpi-info">
+
+                <div class="card-body">
+
+                    <h5>Myntra Reported Values</h5>
+
+                    <div class="d-flex justify-content-between border-bottom py-2">
+                        <span>Total MRP</span>
+                        <strong>
+                            {% if myntra_totals.mrp != None %}
+                            ₹{{ myntra_totals.mrp|floatformat:2 }}
+                            {% else %}—{% endif %}
+                        </strong>
+                    </div>
+
+                    <div class="d-flex justify-content-between border-bottom py-2">
+                        <span>Final Amount</span>
+                        <strong>
+                            {% if myntra_totals.final_amount != None %}
+                            ₹{{ myntra_totals.final_amount|floatformat:2 }}
+                            {% else %}—{% endif %}
+                        </strong>
+                    </div>
+
+                    <div class="d-flex justify-content-between border-bottom py-2">
+                        <span>Seller Price</span>
+                        <strong>
+                            {% if myntra_totals.seller_price != None %}
+                            ₹{{ myntra_totals.seller_price|floatformat:2 }}
+                            {% else %}—{% endif %}
+                        </strong>
+                    </div>
+
+                    <div class="small text-muted mt-3">
+                        Missing MRP: {{ myntra_totals.missing_mrp }} |
+                        Missing final amount: {{ myntra_totals.missing_final_amount }} |
+                        Missing seller price: {{ myntra_totals.missing_seller_price }}
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        {% endif %}
+        {% include "octo/amazon_financial_values.html" %}
+        {% include "octo/nykaa_financial_values.html" %}
+
+
+    </div>
+
+    <div class="card shadow-sm mb-4">
+
+        <div class="card-header">
+            <strong>Monthly Performance</strong>
+        </div>
+
+        <div class="table-responsive">
+
+            <table class="table table-hover mb-0">
+
+                <thead class="table-light">
+                    <tr>
+                        <th>Month</th>
+                        <th>Orders</th>
+                        <th>Items</th>
+                        <th>Units</th>
+                        <th>Reported Delivered</th>
+                        <th>Confirmed Cancelled Return Lines</th>
+                        <th>Confirmed RTO Lines</th>
+                        <th>Confirmed RTO Units</th>
+                        <th>Confirmed Customer Return Lines</th>
+                        <th>Customer Return Units</th>
+                        <th>Cancelled Return Units</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for row in monthly_summary %}
+
+                    <tr>
+                        <td>{{ row.month }}</td>
+                        <td>{{ row.orders }}</td>
+                        <td>{{ row.items }}</td>
+                        <td>{{ row.units }}</td>
+                        <td>{{ row.delivered }}</td>
+                        <td>{{ row.cancelled }}</td>
+                        <td>{{ row.rto_items }}</td>
+                        <td>{{ row.actual_rto_units }}</td>
+                        <td>{{ row.customer_return }}</td>
+                        <td>{{ row.actual_customer_return_units }}</td>
+                        <td>{{ row.actual_cancelled_units }}</td>
+                    </tr>
+
+                    {% empty %}
+
+                    <tr>
+                        <td colspan="11" class="text-center py-4">
+                            No monthly data.
+                        </td>
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+    <div class="card shadow-sm mb-4">
+
+        <div class="card-header">
+            <strong>Company Performance</strong>
+        </div>
+
+        <div class="table-responsive">
+
+            <table class="table table-hover mb-0">
+
+                <thead class="table-light">
+                    <tr>
+                        <th>Company</th>
+                        <th>Orders</th>
+                        <th>Items</th>
+                        <th>Reported Delivered</th>
+                        <th>Confirmed Cancelled Return Lines</th>
+                        <th>Confirmed RTO Lines</th>
+                        <th>Confirmed RTO Units</th>
+                        <th>Confirmed Customer Return Lines</th>
+                        <th>Customer Return Units</th>
+                        <th>Cancelled Return Units</th>
+                        <th>Mapping Coverage</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for row in company_summary %}
+
+                    <tr>
+                        <td>{{ row.company }}</td>
+                        <td>{{ row.orders }}</td>
+                        <td>{{ row.items }}</td>
+                        <td>{{ row.delivered }}</td>
+                        <td>{{ row.cancelled }}</td>
+                        <td>{{ row.rto_items }}</td>
+                        <td>{{ row.actual_rto_units }}</td>
+                        <td>{{ row.customer_return }}</td>
+                        <td>{{ row.actual_customer_return_units }}</td>
+                        <td>{{ row.actual_cancelled_units }}</td>
+                        <td>{{ row.mapping_coverage|floatformat:2 }}%</td>
+                    </tr>
+
+                    {% empty %}
+
+                    <tr>
+                        <td colspan="11" class="text-center py-4">
+                            No company data.
+                        </td>
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+    <div class="card shadow-sm mb-4">
+
+        <div class="card-header">
+            <strong>SKU Mapping Coverage</strong>
+        </div>
+
+        <div class="card-body">
+
+            <div class="d-flex justify-content-between mb-2">
+                <strong>Overall Coverage</strong>
+                <strong>{{ mapping_coverage|floatformat:2 }}%</strong>
+            </div>
+
+            <div class="progress mb-4" style="height:12px">
+                <div class="progress-bar bg-success"
+                     style="width:{{ mapping_coverage|floatformat:'2u' }}%">
+                </div>
+            </div>
+
+            {% for row in marketplace_summary %}
+
+            <div class="d-flex justify-content-between mb-2">
+                <span>{{ row.marketplace }}</span>
+                <strong>
+                    {{ row.mapped }} / {{ row.items }}
+                    ({{ row.mapping_coverage|floatformat:2 }}%)
+                </strong>
+            </div>
+
+            <div class="progress mb-3" style="height:10px">
+                <div class="progress-bar bg-success"
+                     style="width:{{ row.mapping_coverage|floatformat:'2u' }}%">
+                </div>
+            </div>
+
+            {% endfor %}
+
+            <div class="small text-muted">
+                Unique account-level seller SKUs: {{ unique_account_skus }}
+            </div>
+
+        </div>
+
+    </div>
+
+    <div class="card shadow-sm mb-4">
+
+        <div class="card-header">
+
+            <strong>Top 20 SKUs by Ordered Quantity</strong>
+
+            <div class="small text-muted">
+                Gross ordered quantities, including cancellations and returns. Not net sales.
+            </div>
+
+        </div>
+
+        <div class="table-responsive">
+
+            <table class="table table-hover mb-0">
+
+                <thead class="table-light">
+                    <tr>
+                        <th>Rank</th>
+                        <th>Marketplace</th>
+                        <th>Account ID</th>
+                        <th>Seller SKU</th>
+                        <th>Items</th>
+                        <th>Units</th>
+                        <th>Reported Delivered</th>
+                        <th>Confirmed Cancelled Return Lines</th>
+                        <th>Confirmed RTO Lines</th>
+                        <th>Confirmed RTO Units</th>
+                        <th>Confirmed Customer Return Lines</th>
+                        <th>Customer Return Units</th>
+                        <th>Cancelled Return Units</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for row in top_skus %}
+
+                    <tr>
+                        <td>{{ forloop.counter }}</td>
+                        <td>{{ row.order__marketplace_account__marketplace }}</td>
+                        <td>{{ row.order__marketplace_account_id }}</td>
+                        <td><strong>{{ row.seller_sku }}</strong></td>
+                        <td>{{ row.items }}</td>
+                        <td>{{ row.units }}</td>
+                        <td>{{ row.delivered }}</td>
+                        <td>{{ row.cancelled }}</td>
+                        <td>{{ row.rto_items }}</td>
+                        <td>{{ row.actual_rto_units }}</td>
+                        <td>{{ row.customer_return }}</td>
+                        <td>{{ row.actual_customer_return_units }}</td>
+                        <td>{{ row.actual_cancelled_units }}</td>
+                    </tr>
+
+                    {% empty %}
+
+                    <tr>
+                        <td colspan="13" class="text-center py-4">
+                            No SKU performance data.
+                        </td>
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-lg-6">
+
+            <div class="card shadow-sm h-100">
+
+                <div class="card-header">
+                    <strong>Financial Reconciliation</strong>
+                </div>
+
+                <div class="card-body">
+
+                    {% for label in financial_metrics %}
+
+                    <div class="d-flex justify-content-between border-bottom py-2">
+                        <span>{{ label }}</span>
+                        <span class="text-muted">Not integrated</span>
+                    </div>
+
+                    {% endfor %}
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="col-lg-6">
+
+            <div class="card shadow-sm h-100">
+
+                <div class="card-header">
+                    <strong>Warehouse Return Reconciliation</strong>
+                </div>
+
+                <div class="card-body">
+
+                    
+<div class="d-flex justify-content-between border-bottom py-2">
+    <span>QC Completed Parcels</span>
+    <strong>{{ actual_returns.total.parcels }}</strong>
+</div>
+
+<div class="d-flex justify-content-between border-bottom py-2">
+    <span>Expected Units</span>
+    <strong>{{ actual_returns.total.expected }}</strong>
+</div>
+
+<div class="d-flex justify-content-between border-bottom py-2">
+    <span>Physically Received Units</span>
+    <strong>{{ actual_returns.total.received }}</strong>
+</div>
+
+<div class="d-flex justify-content-between border-bottom py-2">
+    <span>Confirmed Original Products</span>
+    <strong>{{ actual_returns.total.confirmed }}</strong>
+</div>
+
+<div class="d-flex justify-content-between border-bottom py-2">
+    <span>Good Units</span>
+    <strong class="text-success">
+        {{ actual_returns.total.good }}
+    </strong>
+</div>
+
+<div class="d-flex justify-content-between border-bottom py-2">
+    <span>Damaged Units</span>
+    <strong class="text-danger">
+        {{ actual_returns.total.bad }}
+    </strong>
+</div>
+
+<div class="d-flex justify-content-between border-bottom py-2">
+    <span>Wrong Products</span>
+    <strong>{{ actual_returns.total.wrong }}</strong>
+</div>
+
+<div class="d-flex justify-content-between border-bottom py-2">
+    <span>Missing Units in Completed QC</span>
+    <strong>{{ actual_returns.total.missing }}</strong>
+</div>
+
+<div class="d-flex justify-content-between border-bottom py-2">
+    <span>Excess Units</span>
+    <strong>{{ actual_returns.total.excess }}</strong>
+</div>
+
+{% if actual_returns.review_required %}
+<div class="alert alert-warning mt-3 small">
+    {{ actual_returns.review_required|length }}
+    inconsistent receipt lines require review.
+</div>
+{% endif %}
+
+<div class="small text-muted mt-3">
+    Good units are QC results, not posted inventory.
+    Figures follow the selected order-date filters.
+</div>
+
+<div class="d-flex flex-wrap gap-2 mt-3">
+    <a href="{% url 'octo_returns' %}"
+       class="btn btn-sm btn-outline-primary">
+        Actual Returns
+    </a>
+
+    <a href="{% url 'octo_return_reconciliation' %}"
+       class="btn btn-sm btn-outline-secondary">
+        Marketplace vs Actual
+    </a>
+</div>
+
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <div class="card shadow-sm mb-4">
+
+        <div class="card-header">
+            <strong>Reporting Notes and Data Quality</strong>
+        </div>
+
+        <div class="card-body small text-muted">
+
+            <p>
+                Data source: permanently processed marketplace order items.
+            </p>
+
+            <p>
+                {{ assumed_quantity_items }} order lines use assumed
+                quantity of one unit per line.
+            </p>
+
+            <p>
+                Reported delivery and actual return rates use filtered order lines as the denominator. Partial returns count as affected lines; physical unit quantities are shown separately.
+            </p>
+
+            <p>
+                Delivery and other non-return statuses represent imported report snapshots. Actual return figures require completed warehouse QC. Reported delivery may overlap a subsequent physical return.
+            </p>
+
+            <p>
+                Financial amounts are marketplace-reported values,
+                not confirmed revenue, settlements or profit.
+            </p>
+
+            <p class="mb-0">
+                Physical warehouse returns are integrated using verified shipments and completed QC. Raw report quality statistics remain pending.
+            </p>
+
+        </div>
+
+    </div>
+
+</div>
+
+{{ monthly_summary|json_script:"octoMonthlyData" }}
+
+<script>
+(function () {
+
+    const container = document.getElementById("octoMonthlyChart");
+    const source = document.getElementById("octoMonthlyData");
+
+    if (!container || !source) return;
+
+    const data = JSON.parse(source.textContent);
+
+    if (!data.length) return;
+
+    const ns = "http://www.w3.org/2000/svg";
+
+    const width = Math.max(640, data.length * 85);
+    const height = 320;
+
+    const left = 45;
+    const right = 20;
+    const top = 20;
+    const bottom = 45;
+
+    const chartWidth = width - left - right;
+    const chartHeight = height - top - bottom;
+
+    const maxValue = Math.max(
+        1,
+        ...data.map(row => Number(row.items) || 0)
+    );
+
+    const axisMax = Math.max(
+        5,
+        Math.ceil(maxValue / 5) * 5
+    );
+
+    function element(tag, attrs, text) {
+
+        const node = document.createElementNS(ns, tag);
+
+        Object.entries(attrs).forEach(([key, value]) => {
+            node.setAttribute(key, value);
+        });
+
+        if (text !== undefined) {
+            node.textContent = text;
+        }
+
+        return node;
+    }
+
+    const svg = element("svg", {
+        viewBox: `0 0 ${width} ${height}`,
+        width: "100%",
+        role: "img",
+        "aria-label": "Monthly order performance chart"
+    });
+
+    svg.style.minWidth = width + "px";
+
+    container.style.overflowX = "auto";
+
+    for (let tick = 0; tick <= 5; tick++) {
+
+        const value = axisMax * tick / 5;
+
+        const y = top + chartHeight -
+            value / axisMax * chartHeight;
+
+        svg.appendChild(element("line", {
+            x1: left,
+            y1: y,
+            x2: width - right,
+            y2: y,
+            stroke: "#e2e8f0"
+        }));
+
+        svg.appendChild(element("text", {
+            x: left - 8,
+            y: y + 4,
+            "text-anchor": "end",
+            "font-size": 11,
+            fill: "#64748b"
+        }, String(value)));
+    }
+
+    const groupWidth = chartWidth / data.length;
+    const barWidth = Math.min(16, groupWidth / 6);
+
+    const series = [
+        ["items", "#2563eb", "Order Lines"],
+        ["delivered", "#059669", "Reported Delivered"],
+        ["cancelled", "#dc2626", "Actual Cancelled Returns"],
+        ["rto_items", "#d97706", "Actual RTO"],
+        ["customer_return", "#7c3aed", "Actual Customer Returns"]
+    ];
+
+    data.forEach((row, index) => {
+
+        const center = left + groupWidth * (index + 0.5);
+
+        series.forEach(([key, color, label], seriesIndex) => {
+
+            const value = Number(row[key]) || 0;
+            const barHeight = value / axisMax * chartHeight;
+
+            const rect = element("rect", {
+                x: center + (seriesIndex - (series.length - 1) / 2) * (barWidth + 2) - barWidth / 2,
+                y: top + chartHeight - barHeight,
+                width: barWidth,
+                height: barHeight,
+                rx: 2,
+                fill: color
+            });
+
+            rect.appendChild(element(
+                "title", {},
+                `${row.month}: ${label} ${value}`
+            ));
+
+            svg.appendChild(rect);
+        });
+
+        svg.appendChild(element("text", {
+            x: center,
+            y: height - 18,
+            "text-anchor": "middle",
+            "font-size": 11,
+            fill: "#64748b"
+        }, row.month));
+    });
+
+    container.replaceChildren(svg);
+
+})();
+</script>
+
+{% endblock %}

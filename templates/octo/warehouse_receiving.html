@@ -1,0 +1,923 @@
+
+{% extends "base/main.html" %}
+
+{% block content %}
+
+<style>
+/* OCTO RECEIVING UI V2 */
+
+.octo-receiving {
+    background: #f7f8fa;
+    min-height: calc(100vh - 110px);
+    color: #243247;
+}
+
+.octo-receiving h1 {
+    font-size: 25px;
+    font-weight: 700;
+    letter-spacing: -.5px;
+    line-height: 1.3;
+}
+
+.octo-receiving .card {
+    border: 1px solid #e2e7ef;
+    border-radius: 10px;
+    background: #ffffff;
+    box-shadow: 0 2px 6px rgba(15,23,42,.035);
+    overflow: hidden;
+}
+
+.octo-receiving .card-header {
+    background: #ffffff;
+    border-bottom: 1px solid #e9edf3;
+    padding: 16px 20px !important;
+}
+
+.octo-receiving .card-header h6 {
+    color: #243247 !important;
+    font-size: 15px;
+    font-weight: 650;
+}
+
+.octo-receiving .card-body {
+    padding: 20px;
+}
+
+.octo-receiving .metric-card {
+    border-left: 4px solid var(--metric-color);
+}
+
+.octo-receiving .metric-primary {
+    --metric-color: #2563eb;
+}
+
+.octo-receiving .metric-danger {
+    --metric-color: #dc2626;
+}
+
+.octo-receiving .metric-warning {
+    --metric-color: #d97706;
+}
+
+.octo-receiving .metric-success {
+    --metric-color: #059669;
+}
+
+.octo-receiving .metric-card .card-body {
+    padding: 17px 20px;
+}
+
+.octo-receiving .metric-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .55px;
+    color: var(--metric-color) !important;
+}
+
+.octo-receiving .metric-value {
+    font-size: 30px;
+    font-weight: 700;
+    color: #172033;
+    line-height: 1.35;
+    margin: 4px 0;
+}
+
+.octo-receiving .metric-card small {
+    font-size: 12px;
+}
+
+.octo-receiving .form-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #344054;
+    margin-bottom: 7px;
+}
+
+.octo-receiving .form-control,
+.octo-receiving .form-select {
+    min-height: 43px;
+    border: 1px solid #d6dde7;
+    border-radius: 7px;
+    font-size: 14px;
+    background-color: #fff;
+}
+
+.octo-receiving .form-control:focus,
+.octo-receiving .form-select:focus {
+    border-color: #6b9cff;
+    box-shadow: 0 0 0 3px rgba(37,99,235,.10);
+}
+
+.octo-receiving .input-group {
+    flex-wrap: nowrap;
+    align-items: stretch;
+}
+
+.octo-receiving .awb-icon {
+    width: 60px;
+    justify-content: center;
+    font-size: 24px;
+    background: #eff5ff;
+    color: #2563eb;
+    border-color: #b8cdf0;
+    border-radius: 8px 0 0 8px;
+}
+
+.octo-receiving .awb-input {
+    height: 60px;
+    min-width: 0;
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: .5px;
+    border-color: #b8cdf0;
+    border-radius: 0 8px 8px 0 !important;
+}
+
+.octo-receiving .awb-input::placeholder {
+    font-size: 16px;
+    font-weight: 400;
+    letter-spacing: 0;
+    color: #98a2b3;
+}
+
+.octo-receiving .receive-btn {
+    min-height: 43px;
+    min-width: 180px;
+    font-size: 14px;
+    font-weight: 600;
+    border-radius: 7px;
+}
+
+.octo-receiving .alert-light {
+    background: #f8fafc;
+    border-color: #e2e8f0 !important;
+    font-size: 13px;
+    color: #64748b;
+    padding: 12px 15px;
+    border-radius: 7px;
+}
+
+.octo-receiving .table-responsive {
+    overflow-x: auto;
+}
+
+.octo-receiving .table {
+    min-width: 1050px;
+}
+
+.octo-receiving .table th {
+    font-size: 11px;
+    font-weight: 650;
+    text-transform: uppercase;
+    letter-spacing: .25px;
+    white-space: nowrap;
+    color: #64748b;
+    background: #f8fafc;
+    padding: 14px 12px;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.octo-receiving .table td {
+    font-size: 13px;
+    vertical-align: middle;
+    padding: 14px 12px;
+    border-color: #edf0f4;
+}
+
+.octo-receiving .status-badge {
+    padding: 7px 10px;
+    font-size: 11px;
+    font-weight: 600;
+    border-radius: 5px;
+}
+
+.octo-receiving .card-footer {
+    background: #ffffff;
+    padding: 12px 20px;
+    border-top: 1px solid #edf0f4;
+}
+
+.octo-receiving .empty-receipts {
+    padding: 48px 20px !important;
+}
+
+.octo-receiving .empty-icon {
+    width: 54px;
+    height: 54px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #f0f4f8;
+    color: #94a3b8;
+    font-size: 23px;
+    margin-bottom: 12px;
+}
+
+@media (max-width: 767px) {
+
+    .octo-receiving h1 {
+        font-size: 21px;
+    }
+
+    .octo-receiving .card-body {
+        padding: 15px;
+    }
+
+    .octo-receiving .receive-btn {
+        width: 100%;
+    }
+
+    .octo-receiving .awb-input {
+        font-size: 16px;
+    }
+
+    .octo-receiving .awb-input::placeholder {
+        font-size: 14px;
+    }
+}
+</style>
+
+<div class="container-fluid octo-receiving px-3 px-lg-4 py-4">
+
+    <div class="d-flex flex-wrap align-items-center
+                justify-content-between mb-4">
+
+        <div>
+            <h1 class="h3 mb-1 text-dark">
+                Warehouse Return Receiving
+            </h1>
+            <p class="text-muted mb-0">
+                Scan and reconcile marketplace return parcels.
+            </p>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 mt-2">
+            <a href="{% url 'octo_warehouses' %}"
+               class="btn btn-outline-secondary btn-sm">
+                <i class="fas fa-warehouse me-1"></i>
+                Warehouse Master
+            </a>
+
+            <a href="{% url 'octo_returns' %}"
+               class="btn btn-outline-primary btn-sm">
+                <i class="fas fa-undo-alt me-1"></i>
+                Actual Returns &amp; RTO
+            </a>
+        </div>
+
+    </div>
+
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert
+                {% if message.tags == 'error' %}
+                    alert-danger
+                {% elif message.tags == 'success' %}
+                    alert-success
+                {% else %}
+                    alert-info
+                {% endif %}"
+                role="alert">
+                {{ message }}
+            </div>
+        {% endfor %}
+    {% endif %}
+
+
+    <form method="get"
+          class="d-flex flex-wrap align-items-center gap-2 mb-3">
+
+        <label class="form-label mb-0">
+            Dashboard Account
+        </label>
+
+        <select name="account"
+                class="form-select w-auto"
+                onchange="this.form.submit()">
+
+            <option value="">All Marketplace Accounts</option>
+
+            {% for account in accounts %}
+            <option value="{{ account.id }}"
+                {% if selected_account == account.id|stringformat:"s" %}
+                selected
+                {% endif %}>
+
+                {{ account.marketplace }} — {{ account.account_name }}
+
+            </option>
+            {% endfor %}
+
+        </select>
+
+        <button class="btn btn-outline-primary btn-sm">
+            Apply
+        </button>
+
+        <a href="{% url 'octo_warehouse_receiving' %}"
+           class="btn btn-outline-secondary btn-sm">
+            Reset
+        </a>
+
+    </form>
+
+    <div class="small text-muted mb-3">
+        All-time warehouse figures for selected active accounts,
+        except Received Today.
+        Scanning alone does not create a receipt.
+    </div>
+
+<div class="row g-3 mb-4">
+        <div class="col-xl-3 col-md-4 col-6">
+            <div class="card metric-card metric-primary h-100">
+                <div class="card-body">
+                    <div class="metric-label">Total Saved Parcels</div>
+                    <div class="metric-value">
+                        {{ total_received }}
+                    </div>
+                    <small class="text-muted">All non-void receipts</small>
+                </div>
+            </div>
+        </div>
+    
+        <div class="col-xl-3 col-md-4 col-6">
+            <div class="card metric-card metric-primary h-100">
+                <div class="card-body">
+                    <div class="metric-label">Received Today</div>
+                    <div class="metric-value">
+                        {{ received_today }}
+                    </div>
+                    <small class="text-muted">Saved receipts today</small>
+                </div>
+            </div>
+        </div>
+    
+        <div class="col-xl-3 col-md-4 col-6">
+            <div class="card metric-card metric-danger h-100">
+                <div class="card-body">
+                    <div class="metric-label">Unmatched Parcels</div>
+                    <div class="metric-value">
+                        {{ unmatched_count }}
+                    </div>
+                    <small class="text-muted">Awaiting order mapping</small>
+                </div>
+            </div>
+        </div>
+    
+        <div class="col-xl-3 col-md-4 col-6">
+            <div class="card metric-card metric-warning h-100">
+                <div class="card-body">
+                    <div class="metric-label">Pending QC</div>
+                    <div class="metric-value">
+                        {{ pending_qc_count }}
+                    </div>
+                    <small class="text-muted">Awaiting product verification</small>
+                </div>
+            </div>
+        </div>
+    
+        <div class="col-xl-3 col-md-4 col-6">
+            <div class="card metric-card metric-success h-100">
+                <div class="card-body">
+                    <div class="metric-label">QC Completed</div>
+                    <div class="metric-value">
+                        {{ completed_count }}
+                    </div>
+                    <small class="text-muted">Validated completed receipts</small>
+                </div>
+            </div>
+        </div>
+    
+        <div class="col-xl-3 col-md-4 col-6">
+            <div class="card metric-card metric-danger h-100">
+                <div class="card-body">
+                    <div class="metric-label">Disputed Parcels</div>
+                    <div class="metric-value">
+                        {{ disputed_count }}
+                    </div>
+                    <small class="text-muted">Requires manual review</small>
+                </div>
+            </div>
+        </div>
+    
+        <div class="col-xl-3 col-md-4 col-6">
+            <div class="card metric-card metric-success h-100">
+                <div class="card-body">
+                    <div class="metric-label">Customer Return Units</div>
+                    <div class="metric-value">
+                        {{ actual_returns.by_type.customer_return.confirmed }}
+                    </div>
+                    <small class="text-muted">Warehouse confirmed</small>
+                </div>
+            </div>
+        </div>
+    
+        <div class="col-xl-3 col-md-4 col-6">
+            <div class="card metric-card metric-warning h-100">
+                <div class="card-body">
+                    <div class="metric-label">RTO Units</div>
+                    <div class="metric-value">
+                        {{ actual_returns.by_type.rto.confirmed }}
+                    </div>
+                    <small class="text-muted">Warehouse confirmed</small>
+                </div>
+            </div>
+        </div>
+    
+        <div class="col-xl-3 col-md-4 col-6">
+            <div class="card metric-card metric-danger h-100">
+                <div class="card-body">
+                    <div class="metric-label">Cancelled Return Units</div>
+                    <div class="metric-value">
+                        {{ actual_returns.by_type.cancelled_return.confirmed }}
+                    </div>
+                    <small class="text-muted">Warehouse confirmed</small>
+                </div>
+            </div>
+        </div>
+    
+        <div class="col-xl-3 col-md-4 col-6">
+            <div class="card metric-card metric-primary h-100">
+                <div class="card-body">
+                    <div class="metric-label">Physically Received Units</div>
+                    <div class="metric-value">
+                        {{ actual_returns.total.received }}
+                    </div>
+                    <small class="text-muted">Completed QC only</small>
+                </div>
+            </div>
+        </div>
+    
+        <div class="col-xl-3 col-md-4 col-6">
+            <div class="card metric-card metric-success h-100">
+                <div class="card-body">
+                    <div class="metric-label">Confirmed Original Units</div>
+                    <div class="metric-value">
+                        {{ actual_returns.total.confirmed }}
+                    </div>
+                    <small class="text-muted">Correct products, capped at expected quantity</small>
+                </div>
+            </div>
+        </div>
+    
+        <div class="col-xl-3 col-md-4 col-6">
+            <div class="card metric-card metric-success h-100">
+                <div class="card-body">
+                    <div class="metric-label">Good Units</div>
+                    <div class="metric-value">
+                        {{ actual_returns.total.good }}
+                    </div>
+                    <small class="text-muted">QC result, not posted stock</small>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="card mb-4">
+
+        <div class="card-header py-3 scan-header">
+            <h6 class="m-0 fw-bold text-primary">
+                <i class="fas fa-barcode me-2"></i>
+                Scan Return Parcel
+            </h6>
+        </div>
+
+        <div class="card-body">
+
+            <form method="post"
+                  action="{% url 'octo_warehouse_receiving' %}"
+                  id="warehouse-scan-form">
+
+                {% csrf_token %}
+
+                <div class="row">
+
+                    <div class="col-lg-8 col-md-7 mb-3">
+
+                        <label for="account" class="form-label">
+                            Marketplace Account (Optional)
+                        </label>
+
+                        <select name="account"
+                                id="account"
+                                class="form-select">
+
+                            <option value="">
+                                Auto Detect — All Marketplaces
+                            </option>
+
+                            {% for account in accounts %}
+
+                                <option value="{{ account.id }}"
+                                    >
+
+                                    {{ account.marketplace }}
+                                    — {{ account.account_name }}
+                                    — {{ account.seller.company }}
+                                    ({{ account.seller_account_id }})
+
+                                </option>
+
+                            {% endfor %}
+
+                        </select>
+
+                    </div>
+
+                    <div class="col-lg-4 col-md-5 mb-3">
+
+                        <label for="courier_name" class="form-label">
+                            Courier Name (Optional)
+                        </label>
+
+                        <input type="text"
+                               name="courier_name"
+                               id="courier_name"
+                               maxlength="150"
+                               class="form-control"
+                               placeholder="Courier name">
+
+                    </div>
+
+                </div>
+
+                <div class="mb-3">
+
+                    <label for="awb_number" class="form-label">
+                        Forward AWB / Reverse AWB / Order Number
+                    </label>
+
+                    <div class="input-group">
+
+                        <span class="input-group-text awb-icon">
+                            <i class="fas fa-barcode"></i>
+                        </span>
+
+                        <input type="text"
+                               name="awb_number"
+                               id="awb_number"
+                               class="form-control awb-input"
+                               maxlength="200"
+                               autocomplete="off"
+                               spellcheck="false"
+                               placeholder="Scan AWB or enter order number"
+                               required>
+
+                    </div>
+
+                    <small class="form-text text-muted d-block mt-2">
+                        Enter a forward AWB, reverse AWB or order number.
+                        Marketplace account is detected automatically.
+                    </small>
+
+                </div>
+
+                <button type="submit"
+                        id="receive-button"
+                        class="btn btn-primary receive-btn px-4"
+                        {% if not accounts %}disabled{% endif %}>
+                    <i class="fas fa-box-open me-1"></i>
+                    Find Return Order
+                </button>
+
+            </form>
+
+            <div class="alert alert-light border mt-3 mb-0">
+                <i class="fas fa-info-circle me-1"></i>
+                Scan the AWB to identify the order.
+                Verify the product and enter QC quantities.
+                The receipt is saved only after successful
+                final submission.
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <div class="card mb-4">
+
+        <div class="card-header">
+            <h6 class="mb-0 fw-bold">
+                Warehouse QC Summary
+            </h6>
+        </div>
+
+        <div class="card-body">
+            <div class="row g-3">
+
+        <div class="col-xl-2 col-md-4 col-6">
+            <div class="border rounded p-3 h-100">
+                <div class="small text-muted">Expected</div>
+                <div class="fs-4 fw-bold text-primary">
+                    {{ actual_returns.total.expected }}
+                </div>
+            </div>
+        </div>
+    
+        <div class="col-xl-2 col-md-4 col-6">
+            <div class="border rounded p-3 h-100">
+                <div class="small text-muted">Good</div>
+                <div class="fs-4 fw-bold text-success">
+                    {{ actual_returns.total.good }}
+                </div>
+            </div>
+        </div>
+    
+        <div class="col-xl-2 col-md-4 col-6">
+            <div class="border rounded p-3 h-100">
+                <div class="small text-muted">Damaged</div>
+                <div class="fs-4 fw-bold text-danger">
+                    {{ actual_returns.total.bad }}
+                </div>
+            </div>
+        </div>
+    
+        <div class="col-xl-2 col-md-4 col-6">
+            <div class="border rounded p-3 h-100">
+                <div class="small text-muted">Wrong Products</div>
+                <div class="fs-4 fw-bold text-danger">
+                    {{ actual_returns.total.wrong }}
+                </div>
+            </div>
+        </div>
+    
+        <div class="col-xl-2 col-md-4 col-6">
+            <div class="border rounded p-3 h-100">
+                <div class="small text-muted">Missing</div>
+                <div class="fs-4 fw-bold text-warning">
+                    {{ actual_returns.total.missing }}
+                </div>
+            </div>
+        </div>
+    
+        <div class="col-xl-2 col-md-4 col-6">
+            <div class="border rounded p-3 h-100">
+                <div class="small text-muted">Excess</div>
+                <div class="fs-4 fw-bold text-warning">
+                    {{ actual_returns.total.excess }}
+                </div>
+            </div>
+        </div>
+    
+            </div>
+
+            <div class="small text-muted mt-3">
+                Based only on verified shipments with completed QC.
+                Missing units refer to shortages in inspected parcels,
+                not marketplace returns awaiting receipt.
+            </div>
+
+            {% if actual_returns.review_required %}
+            <div class="alert alert-warning mt-3 mb-0">
+                {{ actual_returns.review_required|length }}
+                inconsistent receipt lines require review.
+            </div>
+            {% endif %}
+
+        </div>
+
+    </div>
+
+    <div class="card mb-4">
+
+        <div class="card-header">
+            <h6 class="mb-0 fw-bold">
+                Marketplace-wise Warehouse Performance
+            </h6>
+        </div>
+
+        <div class="table-responsive">
+
+            <table class="table table-hover mb-0">
+
+                <thead>
+                    <tr>
+<th>Marketplace</th><th>Saved Parcels</th><th>QC Completed</th><th>Unmatched</th><th>Pending QC</th><th>Disputed</th><th>Customer Return Units</th><th>RTO Units</th><th>Cancelled Return Units</th><th>Received Units</th><th>Confirmed Units</th><th>Good</th><th>Damaged</th><th>Wrong</th><th>Missing</th><th>Excess</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for row in warehouse_marketplace_summary %}
+
+                    <tr>
+<td>{{ row.marketplace }}</td><td>{{ row.saved_parcels }}</td><td>{{ row.completed_parcels }}</td><td>{{ row.unmatched }}</td><td>{{ row.pending_qc }}</td><td>{{ row.disputed }}</td><td>{{ row.customer_return }}</td><td>{{ row.rto }}</td><td>{{ row.cancelled_return }}</td><td>{{ row.received }}</td><td>{{ row.confirmed }}</td><td>{{ row.good }}</td><td>{{ row.bad }}</td><td>{{ row.wrong }}</td><td>{{ row.missing }}</td><td>{{ row.excess }}</td>
+                    </tr>
+
+                    {% empty %}
+
+                    <tr>
+                        <td colspan="16" class="text-center">
+                            No marketplace accounts found.
+                        </td>
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+        <div class="card-footer small text-muted">
+            Return quantities are confirmed through completed
+            warehouse QC, not imported marketplace statuses.
+        </div>
+
+    </div>
+    <div class="card mb-4">
+
+        <div class="card-header py-3 d-flex
+                    justify-content-between align-items-center">
+
+            <h6 class="m-0 fw-bold text-primary">
+                Recent Warehouse Receipts
+            </h6>
+
+            <a href="{% url 'octo_warehouse_receiving' %}"
+               class="btn btn-sm btn-outline-secondary">
+                All Accounts
+            </a>
+
+        </div>
+
+        <div class="card-body p-0">
+
+            <div class="table-responsive">
+
+                <table class="table table-hover align-middle mb-0">
+
+                    <thead>
+                        <tr>
+                            <th>Receipt ID</th>
+                            <th>AWB Number</th>
+                            <th>Marketplace Account</th>
+                            <th>Courier</th>
+                            <th>Shipment Type</th>
+                            <th>Status</th>
+                            <th>Received At</th>
+                            <th>Received By</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        {% for receipt in receipts %}
+
+                            <tr>
+
+                                <td>#{{ receipt.id }}</td>
+
+                                <td class="fw-bold">
+                                    {{ receipt.awb_number }}
+                                </td>
+
+                                <td>
+                                    {{ receipt.marketplace_account.marketplace }}
+                                    <br>
+                                    <small class="text-muted">
+                                        {{ receipt.marketplace_account.account_name }}
+                                    </small>
+                                </td>
+
+                                <td>
+                                    {{ receipt.courier_name|default:"—" }}
+                                </td>
+
+                                <td>
+                                    {% if receipt.shipment %}
+                                        {{ receipt.shipment.get_shipment_type_display }}
+                                    {% else %}
+                                        Not mapped
+                                    {% endif %}
+                                </td>
+
+                                <td>
+                                    <span class="badge status-badge
+                                        {% if receipt.status == 'unmatched' %}
+                                            bg-danger
+                                        {% elif receipt.status == 'pending_qc' %}
+                                            bg-warning text-dark
+                                        {% elif receipt.status == 'completed' %}
+                                            bg-success
+                                        {% else %}
+                                            bg-secondary
+                                        {% endif %}">
+
+                                        {{ receipt.get_status_display }}
+
+                                    </span>
+                                </td>
+
+                                <td>
+                                    {{ receipt.received_at|date:"d M Y, h:i A" }}
+                                </td>
+
+                                <td>
+                                    {{ receipt.received_by.username }}
+                                </td>
+
+                                <td class="text-nowrap">
+                                    <a href="{% url 'octo_warehouse_receipt_detail' receipt.id %}"
+                                       class="btn btn-sm
+                                       {% if receipt.status == 'unmatched' %}
+                                           btn-outline-danger
+                                       {% elif receipt.status == 'pending_qc' %}
+                                           btn-outline-warning
+                                       {% else %}
+                                           btn-outline-primary
+                                       {% endif %}">
+
+                                        {% if receipt.status == 'unmatched' %}
+                                            <i class="fas fa-link"></i>
+                                            Map Order
+                                        {% elif receipt.status == 'pending_qc' %}
+                                            <i class="fas fa-clipboard-check"></i>
+                                            View Pending QC
+                                        {% else %}
+                                            <i class="fas fa-eye"></i>
+                                            View Details
+                                        {% endif %}
+
+                                    </a>
+                                </td>
+
+                            </tr>
+
+                        {% empty %}
+
+                            <tr>
+                                <td colspan="9"
+                                    class="text-center empty-receipts text-muted">
+
+                                    <div class="empty-icon">
+                                        <i class="fas fa-box-open"></i>
+                                    </div>
+
+                                    <div class="fw-semibold text-dark mb-1">
+                                        No warehouse receipts yet
+                                    </div>
+
+                                    <div class="small text-muted">
+                                        Scan your first return parcel to get started.
+                                    </div>
+
+                                </td>
+                            </tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+
+        <div class="card-footer text-muted small">
+            Showing up to 50 recent non-void receipts, including unmatched parcels.
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const account = document.getElementById("account");
+    const awb = document.getElementById("awb_number");
+    const form = document.getElementById("warehouse-scan-form");
+    const button = document.getElementById("receive-button");
+
+    awb.focus();
+
+    account.addEventListener("change", function () {
+        if (account.value) {
+            awb.focus();
+        }
+    });
+
+    form.addEventListener("submit", function (event) {
+
+        awb.value = awb.value.trim();
+
+        if (!awb.value) {
+            event.preventDefault();
+            awb.focus();
+            return;
+        }
+
+        button.disabled = true;
+        button.textContent = "Processing...";
+    });
+
+});
+</script>
+
+{% endblock %}

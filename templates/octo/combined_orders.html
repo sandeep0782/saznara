@@ -1,0 +1,627 @@
+{% extends 'base/main.html' %}
+
+
+{% block content %}
+<div class="container-fluid px-4 py-4">
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+        <div>
+            <h1 class="mb-1">Marketplace Orders</h1>
+            <p class="text-muted mb-0">
+                Processed orders across all marketplace accounts
+            </p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{% url 'octo_dashboard' %}"
+               class="btn btn-outline-primary">Dashboard</a>
+            <a href="{% url 'octo_returns' %}"
+               class="btn btn-outline-primary">Returns</a>
+            <a href="{% url 'octo_reports' %}"
+               class="btn btn-outline-primary">Reports</a>
+        </div>
+    </div>
+
+    {% if filter_error %}
+    <div class="alert alert-danger">{{ filter_error }}</div>
+    {% endif %}
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-xl-2 col-md-4 col-6">
+            <div class="card h-100 octo-kpi-card octo-kpi-primary">
+                <div class="card-body">
+                    <div class="text-muted">Total Orders</div>
+                    <h2>{{ total_orders }}</h2>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-2 col-md-4 col-6">
+            <div class="card h-100 octo-kpi-card octo-kpi-info">
+                <div class="card-body">
+                    <div class="text-muted">Order Items</div>
+                    <h2>{{ total_items }}</h2>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-2 col-md-4 col-6">
+            <div class="card h-100 octo-kpi-card octo-kpi-purple">
+                <div class="card-body">
+                    <div class="text-muted">Total Units</div>
+                    <h2>{{ total_units }}</h2>
+                    {% if assumed_quantity_items %}
+                    <small class="text-muted">
+                        {{ assumed_quantity_items }} assumed lines
+                    </small>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-2 col-md-4 col-6">
+            <div class="card h-100 octo-kpi-card octo-kpi-success">
+                <div class="card-body">
+                    <div class="text-muted">Mapped Items</div>
+                    <h2>{{ mapped_items }}</h2>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-2 col-md-4 col-6">
+            <div class="card h-100 octo-kpi-card octo-kpi-warning">
+                <div class="card-body">
+                    <div class="text-muted">Unmapped Items</div>
+                    <h2>{{ unmapped_items }}</h2>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-2 col-md-4 col-6">
+            <div class="card h-100 octo-kpi-card octo-kpi-success">
+                <div class="card-body">
+                    <div class="text-muted">Mapping Coverage</div>
+                    <h2>{{ mapping_coverage|floatformat:2 }}%</h2>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-header">
+            <strong>Order Filters</strong>
+        </div>
+        <div class="card-body">
+
+            <form method="get" class="row g-3">
+
+                <div class="col-xl-2 col-md-4">
+                    <label for="marketplace" class="form-label">
+                        Marketplace
+                    </label>
+                    <select id="marketplace" name="marketplace"
+                            class="form-select">
+                        <option value="">All Marketplaces</option>
+                        {% for value, label in marketplace_choices %}
+                        <option value="{{ value }}"
+                            {% if selected_marketplace == value %}selected{% endif %}>
+                            {{ label }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-xl-3 col-md-4">
+                    <label for="account" class="form-label">
+                        Marketplace Account
+                    </label>
+                    <select id="account" name="account"
+                            class="form-select">
+                        <option value="">All Accounts</option>
+                        {% for account in accounts %}
+                        <option value="{{ account.id }}"
+                            {% if selected_account == account.id|stringformat:"s" %}selected{% endif %}>
+                            {{ account.marketplace }} -
+                            {{ account.account_name }}
+                            ({{ account.seller_account_id }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-xl-2 col-md-4">
+                    <label for="status" class="form-label">
+                        Item Status
+                    </label>
+                    <select id="status" name="status"
+                            class="form-select">
+                        <option value="">All Statuses</option>
+                        {% for value, label in status_choices %}
+                        <option value="{{ value }}"
+                            {% if selected_status == value %}selected{% endif %}>
+                            {{ label }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-xl-2 col-md-4">
+                    <label for="mapping" class="form-label">
+                        SKU Mapping
+                    </label>
+                    <select id="mapping" name="mapping"
+                            class="form-select">
+                        <option value="">All Mapping Statuses</option>
+                        {% for value, label in mapping_choices %}
+                        <option value="{{ value }}"
+                            {% if selected_mapping == value %}selected{% endif %}>
+                            {{ label }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-xl-3 col-md-8">
+                    <label for="q" class="form-label">Search</label>
+                    <input id="q" type="search" name="q"
+                           maxlength="200"
+                           value="{{ search }}"
+                           placeholder="Order ID, SKU, Product"
+                           class="form-control">
+                </div>
+
+                <div class="col-xl-2 col-md-4">
+                    <label for="date_from" class="form-label">
+                        From Date
+                    </label>
+                    <input id="date_from" type="date"
+                           name="date_from"
+                           value="{{ date_from }}"
+                           class="form-control">
+                </div>
+
+                <div class="col-xl-2 col-md-4">
+                    <label for="date_to" class="form-label">
+                        To Date
+                    </label>
+                    <input id="date_to" type="date"
+                           name="date_to"
+                           value="{{ date_to }}"
+                           class="form-control">
+                </div>
+
+                <div class="col-xl-8 col-md-4 d-flex align-items-end gap-2">
+                    <button type="submit" class="btn btn-primary">
+                        Apply Filters
+                    </button>
+                    <a href="{% url 'octo_orders' %}"
+                       class="btn btn-outline-secondary">
+                        Reset
+                    </a>
+                </div>
+
+            </form>
+
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+
+        <div class="card-header">
+            <strong>Marketplace Summary</strong>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover mb-0 align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Marketplace</th>
+                        <th class="text-end">Orders</th>
+                        <th class="text-end">Items</th>
+                        <th class="text-end">Units</th>
+                        <th class="text-end">Mapped</th>
+                        <th class="text-end">Unmapped</th>
+                        <th class="text-end">Coverage</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in marketplace_summary %}
+                    <tr>
+                        <td><strong>{{ row.marketplace }}</strong></td>
+                        <td class="text-end">{{ row.orders }}</td>
+                        <td class="text-end">{{ row.items }}</td>
+                        <td class="text-end">{{ row.units }}</td>
+                        <td class="text-end text-success">
+                            {{ row.mapped }}
+                        </td>
+                        <td class="text-end text-warning">
+                            {{ row.unmapped }}
+                        </td>
+                        <td class="text-end">
+                            {{ row.mapping_coverage|floatformat:2 }}%
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="7" class="text-center py-3">
+                            No matching records.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-header">
+            <strong>Actual Order Status Summary</strong>
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                {% for row in status_summary %}
+                {% if row.count %}
+                <div class="col-xl-2 col-md-3 col-6">
+                    <div class="border rounded p-3 h-100">
+                        <div class="small text-muted">{{ row.label }}</div>
+                        <div class="fs-4 fw-bold">{{ row.count }}</div>
+                    </div>
+                </div>
+                {% endif %}
+                {% endfor %}
+            </div>
+            {% if not total_items %}
+            <div class="text-muted">No matching order items.</div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+
+        {% if meesho_totals.discounted != None %}
+        <div class="col-lg-6">
+            <div class="card h-100 octo-kpi-card octo-kpi-purple">
+                <div class="card-body">
+                    <h5>Meesho Reported Values</h5>
+                    <div class="d-flex justify-content-between py-2 border-bottom">
+                        <span>Listed Price</span>
+                        <strong>₹{{ meesho_totals.listed|floatformat:2 }}</strong>
+                    </div>
+                    <div class="d-flex justify-content-between py-2">
+                        <span>Discounted Price</span>
+                        <strong>₹{{ meesho_totals.discounted|floatformat:2 }}</strong>
+                    </div>
+                    <small class="text-muted">
+                        Missing discounted prices:
+                        {{ meesho_totals.missing_prices }}
+                    </small>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if myntra_totals.final_amount != None %}
+        <div class="col-lg-6">
+            <div class="card h-100 octo-kpi-card octo-kpi-info">
+                <div class="card-body">
+                    <h5>Myntra Reported Values</h5>
+                    <div class="d-flex justify-content-between py-2 border-bottom">
+                        <span>Total MRP</span>
+                        <strong>₹{{ myntra_totals.mrp|floatformat:2 }}</strong>
+                    </div>
+                    <div class="d-flex justify-content-between py-2 border-bottom">
+                        <span>Final Amount</span>
+                        <strong>₹{{ myntra_totals.final_amount|floatformat:2 }}</strong>
+                    </div>
+                    <div class="d-flex justify-content-between py-2">
+                        <span>Seller Price</span>
+                        <strong>₹{{ myntra_totals.seller_price|floatformat:2 }}</strong>
+                    </div>
+                    <small class="text-muted">
+                        Missing final amounts:
+                        {{ myntra_totals.missing_prices }}
+                    </small>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+        {% include "octo/amazon_financial_values.html" %}
+        {% include "octo/nykaa_financial_values.html" %}
+
+
+    </div>
+
+    <div class="card shadow-sm mb-4">
+
+        <div class="card-header py-3">
+            <strong>Order Details</strong>
+            <div class="small text-muted">
+                {{ total_orders }} orders |
+                {{ total_items }} order items
+            </div>
+        </div>
+
+        <div class="table-responsive">
+
+            <table class="table table-hover table-bordered mb-0 align-middle">
+
+                <thead class="table-light text-nowrap">
+                    <tr>
+                        <th>Date</th>
+                        <th>Marketplace</th>
+                        <th>Account / Company</th>
+                        <th>Order ID</th>
+                        <th>Order Item ID</th>
+                        <th>Seller SKU</th>
+                        <th>Internal SKU</th>
+                        <th>Product</th>
+                        <th>Size</th>
+                        <th>Actual Order Status</th>
+                        <th class="text-end">Qty</th>
+                        <th class="text-end">Meesho Listed</th>
+                        <th class="text-end">Meesho Discounted</th>
+                        <th class="text-end">Myntra MRP</th>
+                        <th class="text-end">Myntra Final</th>
+                        <th class="text-end">Myntra Seller Price</th>
+<th>Amazon / Nykaa Reported Values</th>
+                        <th>Mapping</th>
+                        <th>Order Packet ID</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for item in page_obj %}
+
+                    <tr>
+                        <td class="text-nowrap">
+                            {{ item.order.order_date|date:"d M Y" }}
+                        </td>
+
+                        <td>
+                            <strong>
+                                {{ item.order.marketplace_account.marketplace }}
+                            </strong>
+                        </td>
+
+                        <td class="text-nowrap">
+                            {{ item.order.marketplace_account.account_name }}
+                            <div class="small text-muted">
+                                {{ item.order.marketplace_account.seller.company }}
+                            </div>
+                        </td>
+
+                        <td class="text-nowrap">
+                            {{ item.order.marketplace_order_id }}
+                        </td>
+
+                        <td class="text-nowrap">
+                            {{ item.marketplace_order_item_id }}
+                        </td>
+
+                        <td class="text-nowrap">
+                            {{ item.seller_sku|default:"—" }}
+                        </td>
+
+                        <td class="text-nowrap">
+                            {% if item.internal_sku %}
+                                {{ item.internal_sku.sku }}
+                            {% else %}
+                                —
+                            {% endif %}
+                        </td>
+
+                        <td style="min-width:220px">
+                            {{ item.product_name|default:"—" }}
+                        </td>
+
+                        <td>{{ item.size|default:"—" }}</td>
+
+                        <td class="text-nowrap">
+
+                            {% if item.actual_status == 'delivered' %}
+                            <span class="badge bg-success">
+                            {% elif item.actual_status == 'cancelled' or item.actual_status == 'lost' %}
+                            <span class="badge bg-danger">
+                            {% elif item.actual_status == 'customer_return' or item.actual_status == 'rto_initiated' or item.actual_status == 'rto_complete' or item.actual_status == 'rto_locked' or item.actual_status == 'rto_ofd' or item.actual_status == 'rto_delivery_failed' %}
+                            <span class="badge bg-warning text-dark">
+                            {% else %}
+                            <span class="badge bg-secondary">
+                            {% endif %}
+                                {{ item.actual_status_label }}
+    <div class="small text-muted mt-1">
+        Marketplace: {{ item.get_status_display }}
+    </div>
+
+    {% if item.actual_return.received or item.actual_return.expected %}
+        <div class="small mt-1">
+            Received: {{ item.actual_return.received }}
+            | Confirmed: {{ item.actual_return.confirmed }}
+        </div>
+
+        <div class="small text-muted">
+            Good: {{ item.actual_return.good }}
+            | Bad: {{ item.actual_return.bad }}
+            | Wrong: {{ item.actual_return.wrong }}
+        </div>
+    {% endif %}
+
+                            </span>
+
+                            <div class="small text-muted">
+                                {{ item.reported_status }}
+                            </div>
+
+                        </td>
+
+                        <td class="text-end">
+                            {{ item.quantity }}
+                            {% if item.quantity_basis == 'assumed_one_per_line' %}
+                            <div class="small text-muted">Assumed</div>
+                            {% endif %}
+                        </td>
+
+                        <td class="text-end">
+                            {{ item.supplier_listed_price|default_if_none:"—" }}
+                        </td>
+
+                        <td class="text-end">
+                            {{ item.supplier_discounted_price|default_if_none:"—" }}
+                        </td>
+
+                        <td class="text-end">
+                            {% if item.order.marketplace_account.marketplace == "MYNTRA" %}{{ item.reported_mrp|default_if_none:"—" }}{% else %}—{% endif %}
+                        </td>
+
+                        <td class="text-end">
+                            {% if item.order.marketplace_account.marketplace == "MYNTRA" %}{{ item.reported_final_amount|default_if_none:"—" }}{% else %}—{% endif %}
+                        </td>
+
+                        <td class="text-end">
+                            {% if item.order.marketplace_account.marketplace == "MYNTRA" %}{{ item.reported_seller_price|default_if_none:"—" }}{% else %}—{% endif %}
+                        </td>
+
+<td class="text-nowrap">
+
+    {% if item.order.marketplace_account.marketplace == "AMAZON" %}
+
+        <small>{{ item.order.currency }}</small>
+
+        <div>Item Price:
+            {{ item.raw_data.reported_item_price|default_if_none:"—" }}
+        </div>
+
+        <div>Item Tax:
+            {{ item.raw_data.reported_item_tax|default_if_none:"—" }}
+        </div>
+
+        <div>Promotion:
+            {{ item.raw_data.reported_item_promotion_discount|default_if_none:"—" }}
+        </div>
+
+    
+    {% elif item.order.marketplace_account.marketplace == "NYKAA" %}
+
+        <small>{{ item.order.currency }}</small>
+
+        <div>MRP:
+            {{ item.raw_data.reported_mrp|default_if_none:"—" }}
+        </div>
+
+        <div>Selling:
+            {{ item.raw_data.reported_selling_price|default_if_none:"—" }}
+        </div>
+
+        <div>Final:
+            {{ item.raw_data.reported_final_amount|default_if_none:"—" }}
+        </div>
+
+        <div>Shipping:
+            {{ item.raw_data.reported_shipping_charge|default_if_none:"—" }}
+        </div>
+
+        <div>Tax:
+            {{ item.raw_data.reported_tax_amount|default_if_none:"—" }}
+        </div>
+
+        <div>Discount:
+            {{ item.raw_data.reported_discount_amount|default_if_none:"—" }}
+        </div>
+
+    {% else %}
+
+        <span class="text-muted">—</span>
+
+    {% endif %}
+
+</td>
+
+
+                        <td>
+                            {% if item.internal_sku_id %}
+                            <span class="badge bg-success">Mapped</span>
+                            {% else %}
+                            <span class="badge bg-warning text-dark">Unmapped</span>
+                            {% endif %}
+                        </td>
+
+                        <td class="text-nowrap">
+                            {{ item.order.packet_id|default:"—" }}
+                        </td>
+
+                    </tr>
+
+                    {% empty %}
+
+                    <tr>
+                        <td colspan="19"
+                            class="text-center text-muted py-5">
+                            No orders match the selected filters.
+                        </td>
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+            </table>
+
+        </div>
+
+        <div class="card-footer">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+
+                <span class="small text-muted">
+                    Showing {{ page_obj.start_index }}–{{ page_obj.end_index }}
+                    of {{ total_items }} items |
+                    Page {{ page_obj.number }}
+                    of {{ page_obj.paginator.num_pages }}
+                </span>
+
+                <div class="d-flex gap-2">
+
+                    {% if page_obj.has_previous %}
+                    <a class="btn btn-sm btn-outline-primary"
+                       href="?{% if filter_query %}{{ filter_query }}&amp;{% endif %}page=1">
+                        First
+                    </a>
+                    <a class="btn btn-sm btn-outline-primary"
+                       href="?{% if filter_query %}{{ filter_query }}&amp;{% endif %}page={{ page_obj.previous_page_number }}">
+                        Previous
+                    </a>
+                    {% endif %}
+
+                    {% if page_obj.has_next %}
+                    <a class="btn btn-sm btn-outline-primary"
+                       href="?{% if filter_query %}{{ filter_query }}&amp;{% endif %}page={{ page_obj.next_page_number }}">
+                        Next
+                    </a>
+                    <a class="btn btn-sm btn-outline-primary"
+                       href="?{% if filter_query %}{{ filter_query }}&amp;{% endif %}page={{ page_obj.paginator.num_pages }}">
+                        Last
+                    </a>
+                    {% endif %}
+
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="small text-muted">
+        <p class="mb-1">
+            All monetary values are original marketplace-reported amounts in INR.
+            They are not confirmed revenue, profit or settlements.
+        </p>
+        <p class="mb-1">
+            Myntra quantities are assumed at one unit per order line.
+            Meesho unit-versus-line price basis is not yet verified.
+        </p>
+        <p class="mb-0">
+            Return statuses reflect completed warehouse QC. Other order statuses reflect imported marketplace reports.
+            Physical returns and payments are verified separately.
+        </p>
+    </div>
+
+</div>
+{% endblock %}

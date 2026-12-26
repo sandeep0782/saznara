@@ -6,8 +6,21 @@ from main.models import SKU, VMS, Brand, Gender, MarketplaceMapping
 
 admin.site.register(Brand)
 admin.site.register(Gender)
-admin.site.register(SKU)
 admin.site.register(VMS)
+
+
+@admin.register(SKU)
+class SKUAdmin(admin.ModelAdmin):
+    search_fields: ClassVar[list[str]] = [
+        "sku",
+        "old_sku",
+        "van",
+        "ean",
+        "style_id",
+        "style_no",
+        "ref_no",
+        "vendor__company",
+    ]
 
 
 @admin.register(MarketplaceMapping)

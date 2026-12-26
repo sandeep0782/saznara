@@ -1,0 +1,1413 @@
+
+{% extends "base/main.html" %}
+
+{% block content %}
+
+<div class="container-fluid px-4 py-4">
+
+    <div class="d-flex flex-wrap justify-content-between
+                align-items-center mb-4">
+
+        <div>
+            <h1 class="mb-1">Warehouse Receipt Details</h1>
+            <p class="text-muted mb-0">
+                Verify marketplace order and return parcel.
+            </p>
+        </div>
+
+        <a href="{% url 'octo_warehouse_receiving' %}?account={{ receipt.marketplace_account_id }}"
+           class="btn btn-outline-primary">
+            <i class="fas fa-barcode me-1"></i>
+            Scan Next AWB
+        </a>
+
+    </div>
+
+    {% for message in messages %}
+        <div class="alert
+            {% if message.tags == 'error' %}
+                alert-danger
+            {% elif message.tags == 'success' %}
+                alert-success
+            {% else %}
+                alert-info
+            {% endif %}">
+            {{ message }}
+        </div>
+    {% endfor %}
+
+    <div class="card shadow-sm mb-4">
+
+        <div class="card-header d-flex justify-content-between
+                    align-items-center">
+
+            <strong>
+        {% if is_preview %}
+            New Warehouse Return — Not Saved
+        {% else %}
+            Receipt #{{ receipt.id }}
+        {% endif %}
+    </strong>
+
+            <span class="badge
+                {% if receipt.status == 'unmatched' %}
+                    bg-danger
+                {% elif receipt.status == 'pending_qc' %}
+                    bg-warning text-dark
+                {% elif receipt.status == 'completed' %}
+                    bg-success
+                {% else %}
+                    bg-secondary
+                {% endif %}">
+                {% if is_preview %}
+        Awaiting QC Submission
+    {% else %}
+        {{ receipt.get_status_display }}
+    {% endif %}
+            </span>
+
+        </div>
+
+        <div class="card-body">
+
+            <div class="row g-3">
+
+                <div class="col-lg-4 col-md-6">
+                    <small class="text-muted">AWB Number</small>
+                    <h4 class="mb-0 text-break">
+                        {{ receipt.awb_number }}
+                    </h4>
+                </div>
+
+                <div class="col-lg-4 col-md-6">
+                    <small class="text-muted">Marketplace Account</small>
+                    <div class="fw-bold">
+                        {{ receipt.marketplace_account.marketplace }}
+                        — {{ receipt.marketplace_account.account_name }}
+                    </div>
+                </div>
+
+                <div class="col-lg-4 col-md-6">
+                    <small class="text-muted">Courier</small>
+                    <div class="fw-bold">
+                        {{ receipt.courier_name|default:"Not specified" }}
+                    </div>
+                </div>
+
+                <div class="col-lg-4 col-md-6">
+                    <small class="text-muted">Received At</small>
+                    <div>
+                        {% if is_preview %}
+        Not saved yet
+    {% else %}
+        {{ receipt.received_at|date:"d M Y, h:i A" }}
+    {% endif %}
+                    </div>
+                </div>
+
+                <div class="col-lg-4 col-md-6">
+                    <small class="text-muted">Received By</small>
+                    <div>{% if is_preview %}
+        Not saved yet
+    {% else %}
+        {{ receipt.received_by.username }}
+    {% endif %}</div>
+                </div>
+
+                <div class="col-lg-4 col-md-6">
+                    <small class="text-muted">Shipment Type</small>
+                    <div>
+                        {% if receipt.shipment %}
+                            {{ receipt.shipment.get_shipment_type_display }}
+                        {% else %}
+                            Not mapped
+                        {% endif %}
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    {% if receipt.status == 'unmatched' %}
+
+    {% if automatic_awb_match %}
+
+    <div class="alert alert-success">
+
+        <strong>
+            <i class="fas fa-check-circle me-1"></i>
+            Marketplace Order Automatically Identified
+        </strong>
+
+        <div class="mt-2">
+            AWB {{ receipt.awb_number }} matches an imported
+            marketplace order.
+        </div>
+
+        <div class="small mt-2">
+            Verify the physical return label before confirming.
+            The reported tracking number may belong to the
+            original forward shipment.
+        </div>
+
+    </div>
+
+    {% else %}
+
+    <div class="alert alert-warning">
+
+        <strong>AWB mapping required.</strong>
+
+        {% if automatic_awb_notice %}
+            <div class="mt-1">
+                {{ automatic_awb_notice }}
+            </div>
+        {% endif %}
+
+        <div class="small mt-1">
+            Verify the marketplace order and exact order line
+            against the shipping label before selecting an order.
+        </div>
+
+    </div>
+
+    {% endif %}
+
+    <div class="card shadow-sm mb-4">
+
+        <div class="card-header">
+            <strong>
+                <i class="fas fa-search me-1"></i>
+                {% if automatic_awb_match %}
+                    Search Other Marketplace Orders
+                {% else %}
+                    Search Marketplace Orders
+                {% endif %}
+            </strong>
+        </div>
+
+        <div class="card-body">
+
+            <form method="get" class="row g-3">
+        {% if is_preview %}
+            <input type="hidden"
+                   name="preview"
+                   value="{{ preview_token }}">
+        {% endif %}
+    
+
+                <div class="col-lg-4">
+                    <label class="form-label">Return Type</label>
+
+                    <select name="shipment_type"
+                            class="form-select" required>
+
+                        {% for value, label in return_types %}
+                            <option value="{{ value }}"
+                                {% if shipment_type == value %}
+                                    selected
+                                {% endif %}>
+                                {{ label }}
+                            </option>
+                        {% endfor %}
+
+                    </select>
+                </div>
+
+                <div class="col-lg-6">
+                    <label class="form-label">Search Order</label>
+
+                    <input type="text"
+                           name="q"
+                           value="{{ search }}"
+                           maxlength="200"
+                           class="form-control"
+                           placeholder="Order ID, Line ID, Release ID, SKU or product name"
+                           required>
+                </div>
+
+                <div class="col-lg-2 d-flex align-items-end">
+                    <button class="btn btn-primary w-100">
+                        Search
+                    </button>
+                </div>
+
+            </form>
+
+        </div>
+
+    </div>
+
+    {% if search or automatic_awb_match %}
+
+    <div class="card shadow-sm mb-4">
+
+        <div class="card-header">
+            <strong>
+        {% if automatic_awb_match %}
+            Automatically Matched Order Items
+        {% else %}
+            Available Order Items
+        {% endif %}
+    </strong>
+            <span class="text-muted">
+                — {{ candidates|length }} results
+            </span>
+        </div>
+
+        {% if candidates %}
+
+        <form method="post"
+          action="{{ receipt_form_url }}"
+          id="awb-mapping-form">
+
+            {% csrf_token %}
+
+            <input type="hidden"
+                   name="shipment_type"
+                   value="{{ shipment_type }}">
+
+            <div class="table-responsive">
+
+                <table class="table table-hover align-middle mb-0">
+
+                    <thead class="table-light">
+                        <tr>
+                            <th>Select</th>
+                            <th>Order Date</th>
+                            <th>Order / Line Reference</th>
+                            <th>SKU / Product</th>
+                            <th>Size</th>
+                            <th>Status</th>
+                            <th>Ordered</th>
+                            <th>Available</th>
+                            <th>Expected Qty</th>
+       <th class="text-success">Good Qty</th>
+       <th class="text-danger">Bad Qty</th>
+       <th>Wrong Qty</th>
+       <th>Received</th>
+       <th>Missing</th>
+       <th>Excess</th>
+       <th>QC Remarks</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        {% for row in candidates %}
+
+                        <tr class="combined-qc-row">
+
+                            <td>
+                                <input type="checkbox"
+                                       class="form-check-input item-select"
+                                       name="item_ids"
+                                       value="{{ row.item.id }}"
+    {% if automatic_single_match %}checked{% endif %}
+                                       aria-label="Select order line {{ row.item.marketplace_order_item_id }}">
+                            </td>
+
+                            <td class="text-nowrap">
+                                {{ row.item.order.order_date|date:"d M Y" }}
+                            </td>
+
+                            <td class="text-nowrap">
+                                <div class="fw-semibold text-break">
+                                    {{ row.item.order.marketplace_order_id }}
+                                </div>
+                                <div class="small text-muted">
+                                    Line: {{ row.item.marketplace_order_item_id }}
+                                </div>
+                                {% if row.item.marketplace_release_id %}
+                                <div class="small text-muted">
+                                    Release: {{ row.item.marketplace_release_id }}
+                                </div>
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                <strong>{{ row.item.seller_sku }}</strong>
+                                <div class="small text-muted">
+                                    {{ row.item.product_name }}
+                                </div>
+
+                                {% if row.item.internal_sku_id %}
+
+                                    <div class="small text-success">
+                                        Internal SKU:
+                                        {{ row.item.internal_sku.sku }}
+                                    </div>
+
+                                {% else %}
+
+                                    <small class="text-warning">
+                                        Internal SKU unmapped
+                                    </small>
+
+                                {% endif %}
+                            </td>
+
+                            <td>{{ row.item.size }}</td>
+
+                            <td>
+                                {{ row.item.get_status_display }}
+                                {% if row.item.reported_status %}
+                                <div class="small text-muted">
+                                    {{ row.item.reported_status }}
+                                </div>
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                {{ row.item.quantity }}
+                                {% if row.item.quantity_basis == 'assumed_one_per_line' %}
+                                <div>
+                                    <span class="badge bg-warning text-dark">
+                                        Assumed quantity
+                                    </span>
+                                </div>
+                                {% endif %}
+                            </td>
+
+                            <td>{{ row.available_quantity }}</td>
+
+                            <td>
+                                <input type="number"
+                                       name="quantity_{{ row.item.id }}"
+                                       value="{{ row.available_quantity }}"
+                                       min="1"
+                                       max="{{ row.available_quantity }}"
+                                       class="form-control form-control-sm combined-expected"
+                                       style="width:85px"
+                                       aria-label="Mapping quantity"
+                                       required>
+                            </td>
+
+                        
+    <td>
+        <input type="number"
+               name="good_quantity_{{ row.item.id }}"
+               class="form-control form-control-sm combined-good"
+               style="min-width:75px"
+               min="0" max="2147483647"
+               step="1" placeholder="0">
+    </td>
+
+    <td>
+        <input type="number"
+               name="damaged_quantity_{{ row.item.id }}"
+               class="form-control form-control-sm combined-bad"
+               style="min-width:75px"
+               min="0" max="2147483647"
+               step="1" placeholder="0">
+    </td>
+
+    <td>
+        <input type="number"
+               name="wrong_product_quantity_{{ row.item.id }}"
+               class="form-control form-control-sm combined-wrong"
+               style="min-width:75px"
+               min="0" max="2147483647"
+               step="1" placeholder="0">
+    </td>
+
+    <td class="combined-received fw-bold">—</td>
+
+    <td class="combined-missing text-danger">—</td>
+
+    <td class="combined-excess text-warning">—</td>
+
+    <td>
+        <textarea
+            name="qc_remarks_{{ row.item.id }}"
+            class="form-control combined-remarks"
+            style="min-width:180px"
+            rows="2"
+            maxlength="2000"
+            placeholder="QC remarks"></textarea>
+    </td>
+
+</tr>
+
+                        {% endfor %}
+
+                    </tbody>
+
+                </table>
+
+            </div>
+
+            <div class="card-body border-top">
+
+                <div class="row g-3">
+
+                    <div class="col-lg-4">
+                        <label class="form-label">Courier Name</label>
+
+                        <input type="text"
+                               name="courier_name"
+                               value="{{ suggested_courier }}"
+                               maxlength="150"
+                               class="form-control"
+                               required>
+                    </div>
+
+                    <div class="col-lg-8">
+                        <label class="form-label">
+                            Shipping Label Verification Notes (Optional)
+                        </label>
+
+                        <textarea name="verification_notes"
+                                  class="form-control"
+                                  rows="3"
+                                  maxlength="2000"
+                                  placeholder="Enter shipping label details if needed"
+                                  ></textarea>
+                    </div>
+
+                    <div class="col-12">
+
+                        <div class="form-check mb-3">
+
+                            <input type="checkbox"
+                                   class="form-check-input"
+                                   id="confirm-verification"
+    name="confirm_verification"
+    value="yes"
+                                   required>
+
+                            <label class="form-check-label"
+                                   for="confirm-verification">
+                                I have verified the AWB, order references
+        and physically inspected all selected products.
+        The entered QC quantities are correct.
+                            </label>
+
+                        </div>
+
+                        <button type="submit"
+                                id="mapping-button"
+                                class="btn btn-success">
+
+                            <i class="fas fa-link me-1"></i>
+                            Save Receipt &amp; Complete QC
+
+                        </button>
+
+    <a href="{% url 'octo_warehouse_receiving' %}?account={{ receipt.marketplace_account_id }}"
+       class="btn btn-outline-secondary ms-2">
+        Cancel
+    </a>
+
+
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </form>
+
+        {% else %}
+
+            <div class="card-body text-center py-5 text-muted">
+                No eligible order items found.
+                Check the order reference and selected return type.
+            </div>
+
+        {% endif %}
+
+    </div>
+
+    {% endif %}
+
+    {% elif receipt.shipment %}
+
+    <div class="card shadow-sm mb-4">
+
+        <div class="card-header">
+            <strong>Mapped Products</strong>
+        </div>
+
+        <div class="table-responsive">
+
+            <table class="table align-middle mb-0">
+
+                <thead class="table-light">
+                    <tr>
+                        <th>Order / Line Reference</th>
+                        <th>SKU</th>
+                        <th>Product</th>
+                        <th>Expected</th>
+                        <th>Received</th>
+                        <th>Good Qty</th>
+                        <th>Bad Qty</th>
+                        <th>Wrong Product</th>
+                        <th>Missing</th>
+                        <th>Excess</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for line in receipt_items %}
+
+                    <tr>
+
+                        <td>
+                            <div class="fw-semibold text-break">
+                                {{ line.shipment_item.order_item.order.marketplace_order_id }}
+                            </div>
+                            <div class="small text-muted">
+                                Line: {{ line.shipment_item.order_item.marketplace_order_item_id }}
+                            </div>
+                            {% if line.shipment_item.order_item.marketplace_release_id %}
+                            <div class="small text-muted">
+                                Release: {{ line.shipment_item.order_item.marketplace_release_id }}
+                            </div>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {{ line.shipment_item.order_item.seller_sku }}
+                        </td>
+
+                        <td>
+                            {{ line.shipment_item.order_item.product_name }}
+                        </td>
+
+                        <td>{{ line.expected_quantity }}</td>
+
+                        {% if receipt.status == 'completed' %}
+
+                            <td>{{ line.received_quantity }}</td>
+                            <td>{{ line.good_quantity }}</td>
+                            <td>{{ line.damaged_quantity }}</td>
+                            <td>{{ line.wrong_product_quantity }}</td>
+                            <td>{{ line.missing_quantity }}</td>
+                            <td>{{ line.excess_quantity }}</td>
+
+                        {% else %}
+
+                            <td>—</td>
+                            <td>—</td>
+                            <td>—</td>
+                            <td>—</td>
+                            <td>—</td>
+                            <td>—</td>
+
+                        {% endif %}
+
+                    </tr>
+
+                    {% empty %}
+
+                    <tr>
+                        <td colspan="10"
+                            class="text-center text-muted py-4">
+                            No receipt product lines recorded.
+                        </td>
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+
+    {% if receipt.status == 'pending_qc' %}
+
+    <div class="card shadow-sm mb-4">
+
+        <div class="card-header bg-light">
+            <strong>
+                <i class="fas fa-clipboard-check me-1"></i>
+                SKU-wise Product Quality Check
+            </strong>
+        </div>
+
+        <div class="card-body">
+
+            <div class="alert alert-info">
+                Inspect every product physically.
+                Enter Good, Bad and Wrong quantities separately.
+                Inventory will not be updated automatically.
+            </div>
+
+            {% if qc_items %}
+
+            <form method="post" id="warehouse-qc-form">
+
+                {% csrf_token %}
+
+                <input type="hidden"
+                       name="action"
+                       value="complete_qc">
+
+                <div class="table-responsive">
+
+                    <table class="table table-bordered
+                                  align-middle">
+
+                        <thead class="table-light">
+
+                            <tr>
+                                <th>SKU / Product</th>
+                                <th>Expected</th>
+                                <th class="text-success">Good Qty</th>
+                                <th class="text-danger">Bad Qty</th>
+                                <th>Wrong Qty</th>
+                                <th>Received</th>
+                                <th>Missing</th>
+                                <th>Excess</th>
+                                <th>QC Remarks</th>
+                            </tr>
+
+                        </thead>
+
+                        <tbody>
+
+                            {% for item in qc_items %}
+
+                            <tr class="qc-product-row"
+                                data-expected="{{ item.quantity }}">
+
+                                <td style="min-width:220px">
+
+                                    <strong>
+                                        {{ item.order_item.seller_sku }}
+                                    </strong>
+
+                                    <div class="small text-muted">
+                                        {{ item.order_item.product_name }}
+                                    </div>
+
+                                    <div class="small">
+                                        Size: {{ item.order_item.size }}
+                                    </div>
+
+                                    <div class="small text-muted">
+                                        Order:
+                                        {{ item.order_item.order.marketplace_order_id }}
+                                    </div>
+
+                                    <div class="small text-muted">
+                                        Line: {{ item.order_item.marketplace_order_item_id }}
+                                    </div>
+
+                                    {% if item.order_item.marketplace_release_id %}
+                                    <div class="small text-muted">
+                                        Release: {{ item.order_item.marketplace_release_id }}
+                                    </div>
+                                    {% endif %}
+
+                                    {% if item.order_item.quantity_basis == 'assumed_one_per_line' %}
+                                    <div class="small text-warning">
+                                        Original order quantity assumed
+                                    </div>
+                                    {% endif %}
+
+                                    {% if item.order_item.internal_sku_id %}
+
+                                        <span class="badge bg-success">
+                                            Internal SKU mapped
+                                        </span>
+
+                                    {% else %}
+
+                                        <span class="badge bg-warning text-dark">
+                                            Inventory mapping pending
+                                        </span>
+
+                                    {% endif %}
+
+                                </td>
+
+                                <td class="text-center fw-bold">
+                                    {{ item.quantity }}
+                                </td>
+
+                                <td>
+
+                                    <input type="number"
+                                           name="good_quantity_{{ item.id }}"
+                                           class="form-control qc-good"
+                                           style="min-width:80px"
+                                           min="0"
+                                           max="2147483647"
+                                           step="1"
+                                           placeholder="0"
+                                           aria-label="Good quantity"
+                                           required>
+
+                                </td>
+
+                                <td>
+
+                                    <input type="number"
+                                           name="damaged_quantity_{{ item.id }}"
+                                           class="form-control qc-bad"
+                                           style="min-width:80px"
+                                           min="0"
+                                           max="2147483647"
+                                           step="1"
+                                           placeholder="0"
+                                           aria-label="Bad quantity"
+                                           required>
+
+                                </td>
+
+                                <td>
+
+                                    <input type="number"
+                                           name="wrong_product_quantity_{{ item.id }}"
+                                           class="form-control qc-wrong"
+                                           style="min-width:80px"
+                                           min="0"
+                                           max="2147483647"
+                                           step="1"
+                                           placeholder="0"
+                                           aria-label="Wrong product quantity"
+                                           required>
+
+                                </td>
+
+                                <td class="text-center fw-bold qc-received">
+                                    —
+                                </td>
+
+                                <td class="text-center text-danger qc-missing">
+                                    —
+                                </td>
+
+                                <td class="text-center text-warning qc-excess">
+                                    —
+                                </td>
+
+                                <td style="min-width:220px">
+
+                                    <textarea
+                                        name="remarks_{{ item.id }}"
+                                        class="form-control qc-remarks"
+                                        rows="2"
+                                        maxlength="2000"
+                                        placeholder="Damage, wrong product, shortage or excess details"
+                                        aria-label="Product QC remarks"></textarea>
+
+                                </td>
+
+                            </tr>
+
+                            {% endfor %}
+
+                        </tbody>
+
+                        <tfoot class="table-light fw-bold">
+
+                            <tr>
+                                <td>Total</td>
+                                <td id="qc-total-expected">0</td>
+                                <td id="qc-total-good"
+                                    class="text-success">—</td>
+                                <td id="qc-total-bad"
+                                    class="text-danger">—</td>
+                                <td id="qc-total-wrong">—</td>
+                                <td id="qc-total-received">—</td>
+                                <td id="qc-total-missing"
+                                    class="text-danger">—</td>
+                                <td id="qc-total-excess"
+                                    class="text-warning">—</td>
+                                <td></td>
+                            </tr>
+
+                        </tfoot>
+
+                    </table>
+
+                </div>
+
+                <div id="qc-discrepancy-alert"
+                     class="alert alert-warning d-none">
+
+                    Discrepancy detected.
+                    Enter remarks against every affected product.
+                    Excess and wrong products require further review.
+
+                </div>
+
+                <div class="mb-3">
+
+                    <label class="form-label">
+                        Overall QC Remarks
+                    </label>
+
+                    <textarea name="qc_remarks"
+                              class="form-control"
+                              maxlength="2000"
+                              rows="2"
+                              placeholder="Optional parcel-level inspection notes"></textarea>
+
+                </div>
+
+                <div class="form-check mb-3">
+
+                    <input type="checkbox"
+                           class="form-check-input"
+                           name="confirm_qc"
+                           value="yes"
+                           id="confirm-physical-qc"
+                           required>
+
+                    <label class="form-check-label"
+                           for="confirm-physical-qc">
+
+                        I have physically inspected every product
+                        and verified all Good, Bad and Wrong quantities.
+
+                    </label>
+
+                </div>
+
+                <div class="d-flex flex-wrap gap-2">
+
+                    <button type="submit"
+                            id="complete-qc-button"
+                            class="btn btn-success">
+
+                        <i class="fas fa-check-circle me-1"></i>
+                        Complete Product QC
+
+                    </button>
+
+                    <a href="{% url 'octo_warehouse_receiving' %}?account={{ receipt.marketplace_account_id }}"
+                       class="btn btn-outline-secondary">
+
+                        Complete Later
+
+                    </a>
+
+                </div>
+
+                <div class="small text-muted mt-3">
+                    Completed QC cannot currently be edited.
+                    Verify quantities carefully before submission.
+                    Complete Later does not save unfinished entries.
+                </div>
+
+            </form>
+
+            {% else %}
+
+                <div class="alert alert-danger mb-0">
+                    No mapped products available for QC.
+                </div>
+
+            {% endif %}
+
+        </div>
+
+    </div>
+
+    <script>
+    document.addEventListener("DOMContentLoaded", function () {
+
+        const form = document.getElementById("warehouse-qc-form");
+
+        if (!form) return;
+
+        const rows = Array.from(
+            form.querySelectorAll(".qc-product-row")
+        );
+
+        function readQuantity(input) {
+
+            if (input.value.trim() === "") return null;
+
+            const value = Number(input.value);
+
+            if (
+                !Number.isInteger(value) ||
+                value < 0 ||
+                value > 2147483647
+            ) return null;
+
+            return value;
+        }
+
+        function calculateQC() {
+
+            const totals = {
+                expected: 0,
+                good: 0,
+                bad: 0,
+                wrong: 0,
+                received: 0,
+                missing: 0,
+                excess: 0
+            };
+
+            let incomplete = false;
+            let discrepancy = false;
+
+            rows.forEach(function (row) {
+
+                const expected = Number(row.dataset.expected);
+
+                const good = readQuantity(
+                    row.querySelector(".qc-good")
+                );
+
+                const bad = readQuantity(
+                    row.querySelector(".qc-bad")
+                );
+
+                const wrong = readQuantity(
+                    row.querySelector(".qc-wrong")
+                );
+
+                const remarks = row.querySelector(".qc-remarks");
+
+                totals.expected += expected;
+
+                if ([good, bad, wrong].includes(null)) {
+
+                    incomplete = true;
+
+                    row.querySelector(".qc-received").textContent = "—";
+                    row.querySelector(".qc-missing").textContent = "—";
+                    row.querySelector(".qc-excess").textContent = "—";
+
+                    remarks.required = false;
+                    row.classList.remove("table-warning");
+
+                    return;
+                }
+
+                const received = good + bad + wrong;
+                const missing = Math.max(expected - received, 0);
+                const excess = Math.max(received - expected, 0);
+
+                row.querySelector(".qc-received").textContent = received;
+                row.querySelector(".qc-missing").textContent = missing;
+                row.querySelector(".qc-excess").textContent = excess;
+
+                const hasIssue = Boolean(
+                    bad || wrong || missing || excess
+                );
+
+                remarks.required = hasIssue;
+
+                row.classList.toggle(
+                    "table-warning",
+                    hasIssue
+                );
+
+                discrepancy = discrepancy || hasIssue;
+
+                totals.good += good;
+                totals.bad += bad;
+                totals.wrong += wrong;
+                totals.received += received;
+                totals.missing += missing;
+                totals.excess += excess;
+
+            });
+
+            Object.keys(totals).forEach(function (key) {
+
+                document.getElementById(
+                    "qc-total-" + key
+                ).textContent = (
+                    incomplete && key !== "expected"
+                ) ? "—" : totals[key];
+
+            });
+
+            document.getElementById(
+                "qc-discrepancy-alert"
+            ).classList.toggle(
+                "d-none",
+                !discrepancy
+            );
+
+            return !incomplete;
+        }
+
+        form.addEventListener("input", calculateQC);
+
+        form.addEventListener("submit", function (event) {
+
+            if (!calculateQC()) {
+
+                event.preventDefault();
+                alert("Enter QC quantities for every product.");
+                return;
+
+            }
+
+            if (!form.reportValidity()) {
+
+                event.preventDefault();
+                return;
+
+            }
+
+            if (!window.confirm(
+                "Confirm final QC quantities? Completed QC cannot currently be edited."
+            )) {
+
+                event.preventDefault();
+                return;
+
+            }
+
+            const button = document.getElementById(
+                "complete-qc-button"
+            );
+
+            button.disabled = true;
+            button.textContent = "Saving QC...";
+
+        });
+
+        calculateQC();
+
+    });
+    </script>
+
+    {% elif receipt.status == 'completed' and qc_totals %}
+
+    <div class="card shadow-sm mb-4">
+
+        <div class="card-header">
+            <strong>Completed QC Summary</strong>
+        </div>
+
+        <div class="card-body">
+
+            <div class="row g-3 text-center">
+
+                <div class="col-6 col-md-3 col-xl">
+                    <small>Expected</small>
+                    <h3>{{ qc_totals.expected }}</h3>
+                </div>
+
+                <div class="col-6 col-md-3 col-xl">
+                    <small>Received</small>
+                    <h3>{{ qc_totals.received }}</h3>
+                </div>
+
+                <div class="col-6 col-md-3 col-xl">
+                    <small>Good Qty</small>
+                    <h3 class="text-success">
+                        {{ qc_totals.good }}
+                    </h3>
+                </div>
+
+                <div class="col-6 col-md-3 col-xl">
+                    <small>Bad Qty</small>
+                    <h3 class="text-danger">
+                        {{ qc_totals.bad }}
+                    </h3>
+                </div>
+
+                <div class="col-6 col-md-3 col-xl">
+                    <small>Wrong Qty</small>
+                    <h3>{{ qc_totals.wrong }}</h3>
+                </div>
+
+                <div class="col-6 col-md-3 col-xl">
+                    <small>Missing</small>
+                    <h3 class="text-danger">
+                        {{ qc_totals.missing }}
+                    </h3>
+                </div>
+
+                <div class="col-6 col-md-3 col-xl">
+                    <small>Excess</small>
+                    <h3 class="text-warning">
+                        {{ qc_totals.excess }}
+                    </h3>
+                </div>
+
+            </div>
+
+            <hr>
+
+            <div class="row g-3">
+
+                <div class="col-md-4">
+                    <small class="text-muted">QC Completed By</small>
+                    <div>{{ receipt.qc_by.username }}</div>
+                </div>
+
+                <div class="col-md-4">
+                    <small class="text-muted">QC Completed At</small>
+                    <div>
+                        {{ receipt.qc_at|date:"d M Y, h:i A" }}
+                    </div>
+                </div>
+
+                <div class="col-md-4">
+                    <small class="text-muted">Inventory Posting</small>
+                    <div class="text-warning fw-bold">
+                        Not yet implemented
+                    </div>
+                </div>
+
+            </div>
+
+            {% if receipt.remarks %}
+
+                <hr>
+
+                <strong>Overall Remarks</strong>
+                <div>{{ receipt.remarks|linebreaksbr }}</div>
+
+            {% endif %}
+
+            {% for line in receipt_items %}
+
+                {% if line.remarks %}
+
+                    <div class="border-top mt-3 pt-3">
+
+                        <strong>
+                            {{ line.shipment_item.order_item.seller_sku }}
+                        </strong>
+
+                        <div>
+                            {{ line.remarks|linebreaksbr }}
+                        </div>
+
+                    </div>
+
+                {% endif %}
+
+            {% endfor %}
+
+        </div>
+
+    </div>
+
+    {% endif %}
+
+
+    {% endif %}
+
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+
+    const form = document.getElementById("awb-mapping-form");
+
+    if (!form) return;
+
+    const rows = Array.from(
+        form.querySelectorAll(".combined-qc-row")
+    );
+
+    function calculate() {
+
+        let valid = true;
+
+        rows.forEach(function(row) {
+
+            const selected = row.querySelector(
+                ".item-select"
+            ).checked;
+
+            const expected = row.querySelector(
+                ".combined-expected"
+            );
+
+            const inputs = [
+                row.querySelector(".combined-good"),
+                row.querySelector(".combined-bad"),
+                row.querySelector(".combined-wrong")
+            ];
+
+            const remarks = row.querySelector(
+                ".combined-remarks"
+            );
+
+            expected.disabled = !selected;
+
+            inputs.forEach(function(input) {
+                input.disabled = !selected;
+                input.required = selected;
+            });
+
+            remarks.disabled = !selected;
+            remarks.required = false;
+
+            const receivedCell = row.querySelector(
+                ".combined-received"
+            );
+
+            const missingCell = row.querySelector(
+                ".combined-missing"
+            );
+
+            const excessCell = row.querySelector(
+                ".combined-excess"
+            );
+
+            if (!selected) {
+
+                receivedCell.textContent = "—";
+                missingCell.textContent = "—";
+                excessCell.textContent = "—";
+
+                row.classList.remove("table-warning");
+
+                return;
+            }
+
+            const complete = inputs.every(function(input) {
+
+                const n = Number(input.value);
+
+                return input.value.trim() !== ""
+                    && Number.isInteger(n)
+                    && n >= 0
+                    && n <= 2147483647;
+
+            });
+
+            if (!complete || !expected.checkValidity()) {
+
+                valid = false;
+
+                receivedCell.textContent = "—";
+                missingCell.textContent = "—";
+                excessCell.textContent = "—";
+
+                return;
+            }
+
+            const values = inputs.map(
+                input => Number(input.value)
+            );
+
+            const received = values.reduce(
+                (a, b) => a + b, 0
+            );
+
+            const missing = Math.max(
+                Number(expected.value) - received, 0
+            );
+
+            const excess = Math.max(
+                received - Number(expected.value), 0
+            );
+
+            receivedCell.textContent = received;
+            missingCell.textContent = missing;
+            excessCell.textContent = excess;
+
+            const discrepancy = Boolean(
+                values[1] || values[2] || missing || excess
+            );
+
+            remarks.required = discrepancy;
+
+            row.classList.toggle(
+                "table-warning", discrepancy
+            );
+
+            if (received > 2147483647) valid = false;
+
+        });
+
+        return valid;
+    }
+
+    form.addEventListener("input", function(event) {
+
+        const input = event.target;
+
+        if (
+            input.matches(
+                ".combined-good, .combined-bad, .combined-wrong"
+            )
+            && input.value.trim() !== ""
+            && input.checkValidity()
+        ) {
+
+            const row = input.closest(".combined-qc-row");
+
+            row.querySelectorAll(
+                ".combined-good, .combined-bad, .combined-wrong"
+            ).forEach(function(field) {
+
+                if (
+                    field !== input
+                    && field.value.trim() === ""
+                ) {
+                    field.value = "0";
+                }
+
+            });
+
+        }
+
+        calculate();
+
+    });
+    form.addEventListener("change", calculate);
+
+    form.addEventListener("submit", function(event) {
+
+        const selected = form.querySelectorAll(
+            ".item-select:checked"
+        );
+
+        if (!selected.length) {
+
+            event.preventDefault();
+            alert("Select at least one order item.");
+            return;
+        }
+
+        if (!calculate() || !form.reportValidity()) {
+
+            event.preventDefault();
+            alert("Complete QC for every selected product.");
+            return;
+        }
+
+        if (!window.confirm(
+            "Save receipt and complete QC? Completed QC cannot currently be edited."
+        )) {
+
+            event.preventDefault();
+            return;
+        }
+
+        const button = document.getElementById(
+            "mapping-button"
+        );
+
+        button.disabled = true;
+        button.textContent = "Saving Receipt and QC...";
+
+    });
+
+    calculate();
+
+});
+</script>
+
+{% endblock %}

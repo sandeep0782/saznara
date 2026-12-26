@@ -1,0 +1,70 @@
+
+{% if nykaa_totals.items %}
+{% for group in nykaa_totals.groups %}
+
+<div class="col-12">
+    <div class="card h-100 octo-kpi-card octo-kpi-purple">
+        <div class="card-body">
+
+            <div class="d-flex flex-wrap justify-content-between
+                        align-items-center mb-3">
+
+                <h5 class="mb-1">Nykaa Reported Values</h5>
+
+                <small class="text-muted">
+                    {{ group.currency }} |
+                    {{ group.items }} order lines
+                </small>
+
+            </div>
+
+            <div class="row g-3">
+
+                {% for label, value in group.metrics %}
+
+                <div class="col-xl-2 col-md-4 col-6">
+
+                    <div class="small text-muted">{{ label }}</div>
+
+                    <h5 class="mb-0 mt-1">
+
+                        {% if value != None %}
+
+                            {% if group.currency == "INR" %}
+                                ₹
+                            {% else %}
+                                {{ group.currency }}
+                            {% endif %}
+
+                            {% if label == "Reported Tax" %}
+                                {{ value|floatformat:3 }}
+                            {% else %}
+                                {{ value|floatformat:2 }}
+                            {% endif %}
+
+                        {% else %}
+                            —
+                        {% endif %}
+
+                    </h5>
+
+                </div>
+
+                {% endfor %}
+
+            </div>
+
+            <hr>
+
+            <div class="small text-muted">
+                Priced lines: {{ group.priced_items }} |
+                Missing final amounts: {{ group.missing_final_amount }}.
+                Reported amounts are not confirmed settlements or profit.
+            </div>
+
+        </div>
+    </div>
+</div>
+
+{% endfor %}
+{% endif %}

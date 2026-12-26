@@ -2344,6 +2344,19 @@ def Meesho_Template(request, sku_list):
             sku.color.color if sku.color else None,
         )
 
+        blouse_color = get_marketplace_value(
+            "MEESHO",
+            "BLOUSE_COLOR",
+            sku.get_blouse_color_display() if sku.blouse_color else None,
+        )
+        print(
+            f"[MEESHO] SKU={sku.sku!r} | "
+            f"Raw blouse color={sku.blouse_color!r} | "
+            f"Source={sku.get_blouse_color_display()!r} | "
+            f"Mapped={blouse_color!r}",
+            flush=True,
+        )
+
         blouse = get_marketplace_value(
             "MEESHO",
             "BLOUSE",
@@ -2480,7 +2493,7 @@ def Meesho_Template(request, sku_list):
             str(sku.vendor.pin) if sku.vendor else "",
             blouse,
             border,
-            color,
+            blouse_color,
             str(sku.article_type) if sku.article_type else "",
             blouse,
             "Single",
@@ -2500,7 +2513,7 @@ def Meesho_Template(request, sku_list):
             # sku.id or "",
             first_sku_id,
             sku.style_description or "",
-            color,
+            blouse_color,
             blouse_fabric,
             blouse_pattern,
             border_width,
@@ -2618,14 +2631,6 @@ def Mysmme_Template(request, sku_list):
             "MYSMME",
             "BLOUSE_PATTERN",
             sku.get_blouse_pattern_display() if sku.blouse_pattern else None,
-        )
-
-        print_pattern_type = get_marketplace_value(
-            "MYSMME",
-            "PRINT_OR_PATTERN_TYPE",
-            sku.get_print_or_pattern_type_display()
-            if sku.print_or_pattern_type
-            else None,
         )
 
         technique = get_marketplace_value(
@@ -3193,4 +3198,3006 @@ def meesho_inventory_url(sku):
         "https://supplier.meesho.com/panel/v3/new/"
         f"services/{MEESHO_SERVICE_ID}/inventory/search"
         f"?query={quote(sku, safe='')}&type=product"
+    )
+
+
+# OCTO marketplace dashboard
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.db.models import Count, Sum
+
+from accounts.models import Profile
+from main.models import (
+    MarketplaceAccount,
+    MarketplaceOrder,
+)
+
+
+@login_required
+def octo_dashboard(request):
+    from datetime import date
+
+    from django.http import HttpResponseNotAllowed
+
+    from main.services.octo_combined_dashboard import (
+        get_combined_dashboard,
+    )
+
+    if request.method not in ("GET", "HEAD"):
+        return HttpResponseNotAllowed(["GET", "HEAD"])
+
+    is_admin, accounts = octo_report_account_scope(request.user)
+
+    account_options = accounts
+
+    marketplace_options = list(
+        accounts.order_by("marketplace")
+        .values_list("marketplace", flat=True)
+        .distinct()
+    )
+
+    selected_marketplace = request.GET.get("marketplace", "")
+
+    selected_account = request.GET.get("account", "")
+
+    selected_company = request.GET.get("company", "")
+
+    date_from_text = request.GET.get("date_from", "")
+
+    date_to_text = request.GET.get("date_to", "")
+
+    company_options = list(
+        accounts.order_by("seller__company", "seller_id")
+        .values(
+            "seller_id",
+            "seller__company",
+        )
+        .distinct()
+    )
+
+    date_from = None
+    date_to = None
+    filter_error = ""
+
+    def parse_positive_id(value, label):
+
+        if not value.isascii() or not value.isdigit() or len(value) > 19:
+            raise ValueError(f"Invalid {label}.")
+
+        result = int(value)
+
+        if not 0 < result <= 9223372036854775807:
+            raise ValueError(f"Invalid {label}.")
+
+        return result
+
+    def parse_date(value, label):
+
+        if not value:
+            return None
+
+        try:
+            parsed = date.fromisoformat(value)
+        except ValueError:
+            raise ValueError(f"Invalid {label}. Use YYYY-MM-DD.")
+
+        if parsed.isoformat() != value:
+            raise ValueError(f"Invalid {label}. Use YYYY-MM-DD.")
+
+        return parsed
+
+    try:
+        if selected_company:
+            company_id = parse_positive_id(selected_company, "company")
+
+            accounts = accounts.filter(seller_id=company_id)
+
+            if not accounts.exists():
+                raise ValueError("Company unavailable.")
+
+        if selected_marketplace:
+            if selected_marketplace not in marketplace_options:
+                raise ValueError("Invalid marketplace.")
+
+            accounts = accounts.filter(marketplace=selected_marketplace)
+
+        if selected_account:
+            account_id = parse_positive_id(selected_account, "account")
+
+            accounts = accounts.filter(pk=account_id)
+
+            if not accounts.exists():
+                raise ValueError("Account unavailable for selected filters.")
+
+        date_from = parse_date(date_from_text, "start date")
+
+        date_to = parse_date(date_to_text, "end date")
+
+        if date_from and date_to and date_from > date_to:
+            raise ValueError("Start date must be before or equal to end date.")
+
+    except (ValueError, OverflowError) as exc:
+        filter_error = str(exc)
+        accounts = accounts.none()
+
+        date_from = None
+        date_to = None
+
+    analytics = get_combined_dashboard(
+        accounts,
+        date_from=date_from,
+        date_to=date_to,
+    )
+
+    context = {
+        **analytics,
+        "is_octo_admin": is_admin,
+        "account_options": account_options,
+        "marketplace_options": marketplace_options,
+        "company_options": company_options,
+        "selected_marketplace": selected_marketplace,
+        "selected_account": selected_account,
+        "selected_company": selected_company,
+        "date_from": date_from_text,
+        "date_to": date_to_text,
+        "filter_error": filter_error,
+        "financial_metrics": [
+            "Net Sales",
+            "Payment Received",
+            "Outstanding Payment",
+            "Marketplace Charges",
+            "Return Recovery",
+            "Net Profit",
+        ],
+        "warehouse_metrics": [
+            "Physically Received",
+            "Resaleable Units",
+            "Damaged Units",
+            "Missing Returns",
+        ],
+    }
+
+    return render(
+        request,
+        "octo/combined_dashboard.html",
+        context,
+    )
+
+
+@login_required
+def octo_marketplace_accounts(request, account_id=None):
+    from django import forms
+    from django.db import IntegrityError
+
+    user = request.user
+
+    is_admin = user.is_superuser or user.groups.filter(name="Admin").exists()
+
+    accounts = MarketplaceAccount.objects.select_related(
+        "seller", "seller__user"
+    ).order_by("marketplace", "account_name", "id")
+
+    suppliers = (
+        Profile.objects.filter(
+            user_role="Supplier",
+            is_active=True,
+            is_approved=True,
+            user__is_active=True,
+        )
+        .select_related("user")
+        .order_by("company", "id")
+    )
+
+    if request.method not in ("GET", "HEAD", "POST"):
+        from django.http import HttpResponseNotAllowed
+
+        return HttpResponseNotAllowed(["GET", "HEAD", "POST"])
+
+    if not is_admin:
+        profile = suppliers.filter(user=user).first()
+
+        if profile is None:
+            raise PermissionDenied
+
+        accounts = accounts.filter(seller=profile)
+
+        if request.method == "POST":
+            raise PermissionDenied
+
+    class MarketplaceAccountForm(forms.ModelForm):
+        class Meta:
+            model = MarketplaceAccount
+            fields = [
+                "seller",
+                "marketplace",
+                "seller_account_id",
+                "account_name",
+                "is_active",
+            ]
+
+            widgets = {
+                "seller": forms.Select(attrs={"class": "form-select"}),
+                "marketplace": forms.Select(attrs={"class": "form-select"}),
+                "seller_account_id": forms.TextInput(
+                    attrs={
+                        "class": "form-control",
+                        "placeholder": "Marketplace seller ID",
+                    }
+                ),
+                "account_name": forms.TextInput(
+                    attrs={
+                        "class": "form-control",
+                        "placeholder": "Account display name",
+                    }
+                ),
+                "is_active": forms.CheckboxInput(attrs={"class": "form-check-input"}),
+            }
+
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+
+            self.fields["seller"].queryset = suppliers
+
+            self.fields["seller"].label_from_instance = lambda obj: (
+                obj.company or obj.user.get_username()
+            )
+
+            self.fields["seller"].label = "Seller / Company"
+            self.fields["seller_account_id"].label = "Seller Account ID"
+            self.fields["account_name"].label = "Account Name"
+            self.fields["is_active"].label = "Active account"
+
+    editing_account = None
+
+    if account_id is not None:
+        if not is_admin:
+            raise PermissionDenied
+
+        editing_account = get_object_or_404(
+            MarketplaceAccount,
+            pk=account_id,
+        )
+
+    form = None
+
+    if is_admin:
+
+        def build_form(instance=None):
+            form = MarketplaceAccountForm(
+                request.POST if request.method == "POST" else None,
+                instance=instance,
+            )
+
+            if instance is not None:
+                form.fields["seller"].queryset = (
+                    suppliers | Profile.objects.filter(pk=instance.seller_id)
+                ).distinct()
+
+                if octo_account_has_records(instance):
+                    for name in [
+                        "seller",
+                        "marketplace",
+                        "seller_account_id",
+                    ]:
+                        form.fields[name].disabled = True
+
+            return form
+
+        if request.method == "POST":
+            try:
+                with transaction.atomic():
+                    if editing_account is not None:
+                        editing_account = get_object_or_404(
+                            MarketplaceAccount.objects.select_for_update(),
+                            pk=account_id,
+                        )
+
+                    form = build_form(editing_account)
+
+                    if form.is_valid():
+                        form.save()
+
+                        messages.success(
+                            request,
+                            "Marketplace account updated successfully."
+                            if account_id is not None
+                            else "Marketplace account created successfully.",
+                        )
+
+                        return redirect("octo_marketplace_accounts")
+
+            except IntegrityError:
+                form = build_form(editing_account)
+                form.is_valid()
+                form.add_error(
+                    None,
+                    "Unable to save account. The seller account may already exist.",
+                )
+
+        else:
+            form = build_form(editing_account)
+
+    return render(
+        request,
+        "octo/accounts.html",
+        {
+            "is_octo_admin": is_admin,
+            "accounts": accounts,
+            "form": form,
+            "account_count": accounts.count(),
+            "editing_account": editing_account,
+        },
+    )
+
+
+def octo_account_has_records(account):
+    return (
+        account.orders.exists()
+        or account.settlements.exists()
+        or account.import_batches.exists()
+    )
+
+
+@login_required
+@admin_only
+def octo_account_action(request, account_id):
+    from django.db.models.deletion import ProtectedError
+    from django.http import HttpResponseNotAllowed
+
+    if request.method != "POST":
+        return HttpResponseNotAllowed(["POST"])
+
+    action = request.POST.get("action")
+
+    if action not in ("activate", "deactivate", "delete"):
+        messages.error(request, "Invalid account action.")
+        return redirect("octo_marketplace_accounts")
+
+    try:
+        with transaction.atomic():
+            account = get_object_or_404(
+                MarketplaceAccount.objects.select_for_update(),
+                pk=account_id,
+            )
+
+            if action == "delete":
+                if octo_account_has_records(account):
+                    messages.error(
+                        request,
+                        "This account contains historical records. "
+                        "Deactivate it instead of deleting it.",
+                    )
+                else:
+                    account.delete()
+                    messages.success(
+                        request,
+                        "Marketplace account deleted successfully.",
+                    )
+
+            elif action == "activate":
+                account.is_active = True
+                account.save(update_fields=["is_active"])
+                messages.success(request, "Account activated.")
+
+            elif action == "deactivate":
+                account.is_active = False
+                account.save(update_fields=["is_active"])
+                messages.success(request, "Account deactivated.")
+
+    except ProtectedError:
+        messages.error(
+            request,
+            "This account has linked records and cannot be deleted.",
+        )
+
+    return redirect("octo_marketplace_accounts")
+
+
+# ==========================================================
+# OCTO UNIVERSAL REPORT MANAGEMENT
+# ==========================================================
+
+
+def octo_report_account_scope(user):
+    is_admin = user.is_superuser or user.groups.filter(name="Admin").exists()
+
+    accounts = MarketplaceAccount.objects.select_related(
+        "seller", "seller__user"
+    ).order_by("marketplace", "account_name", "id")
+
+    if not is_admin:
+        profile = Profile.objects.filter(
+            user=user,
+            user_role="Supplier",
+            is_active=True,
+            is_approved=True,
+            user__is_active=True,
+        ).first()
+
+        if profile is None:
+            raise PermissionDenied
+
+        accounts = accounts.filter(seller=profile)
+
+    return is_admin, accounts
+
+
+@transaction.non_atomic_requests
+@login_required
+def octo_reports(request):
+    import logging
+
+    from django import forms
+    from django.db.models import OuterRef, Subquery
+    from django.http import HttpResponseNotAllowed
+    from django.utils import timezone
+
+    from main.models import (
+        MarketplaceImportBatch,
+        MarketplaceProcessingRun,
+    )
+    from main.services.octo_order_processing import (
+        PROCESSORS,
+        OrderProcessingError,
+        preview_order_processing,
+        process_order_reports,
+    )
+    from main.services.octo_raw_import import (
+        MAX_FILE_SIZE,
+        DuplicateReportError,
+        RawImportError,
+        import_marketplace_report,
+    )
+
+    if request.method not in ("GET", "HEAD", "POST"):
+        return HttpResponseNotAllowed(["GET", "HEAD", "POST"])
+
+    is_admin, accounts = octo_report_account_scope(request.user)
+
+    def process_stored_report(batch):
+
+        if not request.user.is_superuser or not request.user.is_active:
+            raise PermissionDenied
+
+        if (
+            batch.report_type != "orders"
+            or batch.status != "completed"
+            or not batch.marketplace_account.is_active
+            or batch.marketplace_account.marketplace not in PROCESSORS
+        ):
+            messages.warning(
+                request,
+                "This report is not eligible for order processing.",
+            )
+            return
+
+        if batch.processing_runs.filter(status="completed").exists():
+            messages.info(
+                request,
+                f"Report #{batch.pk} is already processed.",
+            )
+            return
+
+        processor = PROCESSORS[batch.marketplace_account.marketplace]
+
+        started_at = timezone.now()
+
+        try:
+            preview = preview_order_processing(batch.pk)
+
+            if preview["failed_rows"] or preview["conflicting_rows"]:
+                raise OrderProcessingError(
+                    "Report contains invalid or conflicting order rows."
+                )
+
+            if not preview["valid_rows"]:
+                messages.info(
+                    request,
+                    f"Report #{batch.pk} contains no order data rows.",
+                )
+                return
+
+            result = process_order_reports(
+                account_id=batch.marketplace_account_id,
+                batch_ids=[batch.pk],
+                processed_by=request.user,
+            )
+
+        except Exception as exc:
+            logging.getLogger(__name__).exception(
+                "OCTO order processing failed for batch %s",
+                batch.pk,
+            )
+
+            error_message = (
+                str(exc)[:1000]
+                if isinstance(exc, OrderProcessingError)
+                else "Order processing failed. Check server logs."
+            )
+
+            MarketplaceProcessingRun.objects.create(
+                import_batch=batch,
+                processor_name=processor.PROCESSOR_NAME,
+                processor_version=processor.PROCESSOR_VERSION,
+                status="failed",
+                processed_by=request.user,
+                started_at=started_at,
+                completed_at=timezone.now(),
+                error_details=[{"error": error_message}],
+                processing_metadata={
+                    "mode": "report_upload_processing",
+                },
+            )
+
+            messages.error(
+                request,
+                f"Report #{batch.pk} is stored, but processing failed. {error_message}",
+            )
+
+        else:
+            messages.success(
+                request,
+                f"Report #{batch.pk} processed successfully. "
+                f"{result.get('created_orders', 0)} new orders, "
+                f"{result.get('created_items', 0)} new order lines.",
+            )
+
+    # Manual processing / retry of an existing report.
+    if request.method == "POST" and request.POST.get("action") == "process_report":
+        if not request.user.is_superuser or not request.user.is_active:
+            raise PermissionDenied
+
+        from django.shortcuts import get_object_or_404
+
+        batch_id = request.POST.get("batch_id", "")
+
+        if (
+            not batch_id.isascii()
+            or not batch_id.isdigit()
+            or len(batch_id) > 19
+            or not 0 < int(batch_id) <= 9223372036854775807
+        ):
+            messages.error(request, "Invalid report ID.")
+            return redirect("octo_reports")
+
+        batch = get_object_or_404(
+            MarketplaceImportBatch.objects.select_related("marketplace_account"),
+            pk=int(batch_id),
+            marketplace_account__in=accounts,
+        )
+
+        process_stored_report(batch)
+        return redirect("octo_reports")
+
+    class ReportUploadForm(forms.Form):
+        marketplace_account = forms.ModelChoiceField(
+            queryset=MarketplaceAccount.objects.none(),
+            widget=forms.Select(attrs={"class": "form-select"}),
+            label="Marketplace Account",
+        )
+
+        report_type = forms.ChoiceField(
+            choices=[
+                ("auto", "Auto-detect order report"),
+                *MarketplaceImportBatch.ReportType.choices,
+            ],
+            initial="auto",
+            widget=forms.Select(attrs={"class": "form-select"}),
+        )
+
+        period_start = forms.DateField(
+            required=False,
+            label="Period From",
+            widget=forms.DateInput(
+                attrs={
+                    "class": "form-control",
+                    "type": "date",
+                }
+            ),
+        )
+
+        period_end = forms.DateField(
+            required=False,
+            label="Period To",
+            widget=forms.DateInput(
+                attrs={
+                    "class": "form-control",
+                    "type": "date",
+                }
+            ),
+        )
+
+        report_file = forms.FileField(
+            label="Marketplace Report",
+            widget=forms.ClearableFileInput(
+                attrs={
+                    "class": "form-control",
+                    "accept": ".xlsx,.xls,.xlsm,.csv,.tsv,.txt",
+                }
+            ),
+        )
+
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+
+            self.fields["marketplace_account"].queryset = accounts.filter(
+                is_active=True
+            )
+
+            self.fields["marketplace_account"].label_from_instance = lambda obj: (
+                f"{obj.get_marketplace_display()} | "
+                f"{obj.seller.company or obj.seller.user.username} | "
+                f"{obj.account_name} | "
+                f"{obj.seller_account_id}"
+            )
+
+            self.fields["report_type"].choices = [
+                ("auto", "Auto-detect order report")
+            ] + [
+                (
+                    value,
+                    "Other / Combined Report" if value == "other" else label,
+                )
+                for value, label in MarketplaceImportBatch.ReportType.choices
+            ]
+
+        def clean_report_file(self):
+            uploaded_file = self.cleaned_data["report_file"]
+
+            if uploaded_file.size > MAX_FILE_SIZE:
+                raise forms.ValidationError("Maximum file size is 50 MB.")
+
+            return uploaded_file
+
+        def clean(self):
+            cleaned = super().clean()
+
+            start = cleaned.get("period_start")
+            end = cleaned.get("period_end")
+
+            if start and end and start > end:
+                self.add_error(
+                    "period_end",
+                    "End date cannot be before start date.",
+                )
+
+            return cleaned
+
+    form = ReportUploadForm(
+        request.POST if request.method == "POST" else None,
+        request.FILES if request.method == "POST" else None,
+    )
+
+    if request.method == "POST" and form.is_valid():
+        data = form.cleaned_data
+
+        try:
+            batch = import_marketplace_report(
+                marketplace_account=data["marketplace_account"],
+                uploaded_file=data["report_file"],
+                uploaded_by=request.user,
+                report_type=data["report_type"],
+                period_start=data["period_start"],
+                period_end=data["period_end"],
+            )
+
+        except DuplicateReportError:
+            form.add_error(
+                "report_file",
+                "This report has already been uploaded "
+                "for the selected marketplace account.",
+            )
+
+        except RawImportError as exc:
+            form.add_error("report_file", str(exc))
+
+        except Exception:
+            logging.getLogger(__name__).exception("OCTO report import failed")
+
+            form.add_error(
+                "report_file",
+                "Unable to import this report. Please check the file and try again.",
+            )
+
+        else:
+            messages.success(
+                request,
+                f"Report stored successfully. "
+                f"Report type: {batch.get_report_type_display()}. "
+                f"{batch.sheet_count} sheet(s), "
+                f"{batch.total_rows} raw rows preserved.",
+            )
+
+            classification = batch.file_metadata.get("report_classification", {})
+
+            if classification.get("header_only"):
+                messages.warning(
+                    request,
+                    "Order report headers detected, but no order data "
+                    "rows were found. The original report has been archived.",
+                )
+
+            elif (
+                classification.get("requested_type") == "auto"
+                and classification.get("status") == "unrecognized"
+            ):
+                messages.info(
+                    request,
+                    "No supported order headers detected. Report archived under Other.",
+                )
+
+            if (
+                batch.report_type == "orders"
+                and not classification.get("header_only")
+                and batch.marketplace_account.marketplace in PROCESSORS
+            ):
+                if request.user.is_superuser:
+                    process_stored_report(batch)
+                else:
+                    messages.info(
+                        request,
+                        "Order report stored. Awaiting administrator processing.",
+                    )
+
+            return redirect("octo_reports")
+
+    latest_run = MarketplaceProcessingRun.objects.filter(
+        import_batch_id=OuterRef("pk")
+    ).order_by("-created_at", "-pk")
+
+    reports = (
+        MarketplaceImportBatch.objects.filter(marketplace_account__in=accounts)
+        .select_related(
+            "marketplace_account",
+            "marketplace_account__seller",
+            "uploaded_by",
+        )
+        .annotate(
+            processing_status=Subquery(latest_run.values("status")[:1]),
+            processing_error=Subquery(latest_run.values("error_details")[:1]),
+        )
+        .order_by("-created_at", "-id")
+    )
+
+    from django.db.models import Q
+
+    class ReportHistoryFilterForm(forms.Form):
+        q = forms.CharField(
+            required=False,
+            max_length=200,
+            label="Search Reports",
+            widget=forms.TextInput(
+                attrs={
+                    "class": "form-control",
+                    "placeholder": "Filename, seller or account ID",
+                }
+            ),
+        )
+
+        marketplace = forms.ChoiceField(
+            required=False,
+            choices=[],
+            widget=forms.Select(
+                attrs={
+                    "class": "form-select",
+                }
+            ),
+        )
+
+        seller = forms.ModelChoiceField(
+            required=False,
+            queryset=Profile.objects.none(),
+            empty_label="All Sellers",
+            widget=forms.Select(
+                attrs={
+                    "class": "form-select",
+                }
+            ),
+        )
+
+        account = forms.ModelChoiceField(
+            required=False,
+            queryset=MarketplaceAccount.objects.none(),
+            empty_label="All Accounts",
+            label="Marketplace Account",
+            widget=forms.Select(
+                attrs={
+                    "class": "form-select",
+                }
+            ),
+        )
+
+        report_type = forms.ChoiceField(
+            required=False,
+            choices=[
+                ("", "All Report Types"),
+                *MarketplaceImportBatch.ReportType.choices,
+            ],
+            widget=forms.Select(
+                attrs={
+                    "class": "form-select",
+                }
+            ),
+        )
+
+        uploaded_from = forms.DateField(
+            required=False,
+            widget=forms.DateInput(
+                attrs={
+                    "class": "form-control",
+                    "type": "date",
+                }
+            ),
+        )
+
+        uploaded_to = forms.DateField(
+            required=False,
+            widget=forms.DateInput(
+                attrs={
+                    "class": "form-control",
+                    "type": "date",
+                }
+            ),
+        )
+
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+
+            marketplace_field = MarketplaceAccount._meta.get_field("marketplace")
+
+            self.fields["marketplace"].choices = [
+                ("", "All Marketplaces"),
+                *marketplace_field.choices,
+            ]
+
+            self.fields["account"].queryset = accounts
+
+            self.fields["account"].label_from_instance = lambda obj: (
+                f"{obj.get_marketplace_display()} | "
+                f"{obj.account_name} | "
+                f"{obj.seller_account_id}"
+            )
+
+            if is_admin:
+                self.fields["seller"].queryset = (
+                    Profile.objects.filter(pk__in=accounts.values("seller_id"))
+                    .select_related("user")
+                    .order_by("company", "id")
+                )
+
+                self.fields["seller"].label_from_instance = lambda obj: (
+                    obj.company or obj.user.username
+                )
+            else:
+                self.fields.pop("seller")
+
+        def clean(self):
+            cleaned = super().clean()
+
+            start = cleaned.get("uploaded_from")
+            end = cleaned.get("uploaded_to")
+
+            if start and end and start > end:
+                self.add_error(
+                    "uploaded_to",
+                    "End date cannot be before start date.",
+                )
+
+            return cleaned
+
+    total_report_count = reports.count()
+
+    filter_form = ReportHistoryFilterForm(request.GET)
+
+    if filter_form.is_valid():
+        filters = filter_form.cleaned_data
+
+        search = filters.get("q")
+
+        if search:
+            reports = reports.filter(
+                Q(file_name__icontains=search)
+                | Q(marketplace_account__account_name__icontains=search)
+                | Q(marketplace_account__seller_account_id__icontains=search)
+                | Q(marketplace_account__seller__company__icontains=search)
+                | Q(marketplace_account__seller__user__username__icontains=search)
+            )
+
+        if filters.get("marketplace"):
+            reports = reports.filter(
+                marketplace_account__marketplace=filters["marketplace"]
+            )
+
+        if is_admin and filters.get("seller"):
+            reports = reports.filter(marketplace_account__seller=filters["seller"])
+
+        if filters.get("account"):
+            reports = reports.filter(marketplace_account=filters["account"])
+
+        if filters.get("report_type"):
+            reports = reports.filter(report_type=filters["report_type"])
+
+        if filters.get("uploaded_from"):
+            reports = reports.filter(created_at__date__gte=filters["uploaded_from"])
+
+        if filters.get("uploaded_to"):
+            reports = reports.filter(created_at__date__lte=filters["uploaded_to"])
+
+    else:
+        reports = reports.none()
+
+    filter_params = request.GET.copy()
+    filter_params.pop("page", None)
+    filter_query = filter_params.urlencode()
+
+    report_count = reports.count()
+
+    page_obj = Paginator(reports, 25).get_page(request.GET.get("page"))
+
+    return render(
+        request,
+        "octo/reports.html",
+        {
+            "is_octo_admin": is_admin,
+            "can_process_reports": (
+                request.user.is_superuser and request.user.is_active
+            ),
+            "supported_order_processors": tuple(PROCESSORS),
+            "form": form,
+            "reports": page_obj,
+            "page_obj": page_obj,
+            "report_count": report_count,
+            "total_report_count": total_report_count,
+            "filter_form": filter_form,
+            "filter_query": filter_query,
+            "has_active_accounts": accounts.filter(is_active=True).exists(),
+        },
+    )
+
+
+@login_required
+def octo_report_download(request, batch_id):
+    from django.http import Http404, HttpResponseNotAllowed
+
+    from main.models import MarketplaceImportBatch
+
+    if request.method not in ("GET", "HEAD"):
+        return HttpResponseNotAllowed(["GET", "HEAD"])
+
+    _, accounts = octo_report_account_scope(request.user)
+
+    batch = get_object_or_404(
+        MarketplaceImportBatch.objects.filter(
+            marketplace_account__in=accounts,
+            status="completed",
+        ),
+        pk=batch_id,
+    )
+
+    if not batch.original_file:
+        raise Http404("Original report unavailable.")
+
+    try:
+        report = batch.original_file.open("rb")
+    except (FileNotFoundError, OSError):
+        raise Http404("Original report unavailable.")
+
+    response = FileResponse(
+        report,
+        as_attachment=True,
+        filename=batch.file_name,
+        content_type="application/octet-stream",
+    )
+
+    response["Cache-Control"] = "private, no-store"
+    response["X-Content-Type-Options"] = "nosniff"
+
+    return response
+
+
+@login_required
+def octo_report_detail(request, batch_id):
+    import json
+
+    from django.core.paginator import Paginator
+    from django.db.models import TextField
+    from django.db.models.functions import Cast
+    from django.http import HttpResponseNotAllowed
+
+    if request.method not in ("GET", "HEAD"):
+        return HttpResponseNotAllowed(["GET", "HEAD"])
+
+    is_admin, accounts = octo_report_account_scope(request.user)
+
+    batch = get_object_or_404(
+        MarketplaceImportBatch.objects.select_related(
+            "marketplace_account",
+            "marketplace_account__seller",
+            "uploaded_by",
+        ),
+        pk=batch_id,
+        marketplace_account__in=accounts,
+        status="completed",
+    )
+
+    sheet_counts = {
+        item["sheet_index"]: item["row_count"]
+        for item in batch.raw_rows.values("sheet_index").annotate(row_count=Count("id"))
+    }
+
+    sheets = []
+
+    for sheet in batch.file_metadata.get("sheets", []):
+        index = sheet["index"]
+
+        sheets.append(
+            {
+                "index": index,
+                "name": sheet["name"],
+                "row_count": sheet_counts.get(index, 0),
+            }
+        )
+
+    if not sheets:
+        sheets = [
+            {
+                "index": item["sheet_index"],
+                "name": item["sheet_name"],
+                "row_count": item["row_count"],
+            }
+            for item in batch.raw_rows.values("sheet_index", "sheet_name")
+            .annotate(row_count=Count("id"))
+            .order_by("sheet_index")
+        ]
+
+    default_sheet = sheets[0]["index"] if sheets else 0
+
+    try:
+        selected_sheet = int(request.GET.get("sheet", default_sheet))
+    except (ValueError, TypeError):
+        selected_sheet = default_sheet
+
+    valid_indexes = {sheet["index"] for sheet in sheets}
+
+    if selected_sheet not in valid_indexes:
+        selected_sheet = default_sheet
+
+    search = request.GET.get("q", "").strip()[:200]
+
+    queryset = batch.raw_rows.filter(sheet_index=selected_sheet).order_by("row_number")
+
+    if search:
+        queryset = queryset.annotate(
+            searchable_data=Cast(
+                "row_data",
+                output_field=TextField(),
+            )
+        ).filter(searchable_data__icontains=search)
+
+    paginator = Paginator(queryset, 50)
+    page_obj = paginator.get_page(request.GET.get("page"))
+
+    raw_rows = list(page_obj.object_list)
+
+    column_count = max(
+        (len(row.row_data) for row in raw_rows),
+        default=0,
+    )
+
+    display_rows = []
+
+    for row in raw_rows:
+        cells = []
+
+        for value in row.row_data:
+            if value is None:
+                cells.append("")
+            elif isinstance(value, (dict, list)):
+                cells.append(json.dumps(value, ensure_ascii=False))
+            else:
+                cells.append(str(value))
+
+        cells.extend([""] * (column_count - len(cells)))
+
+        display_rows.append(
+            {
+                "row_number": row.row_number,
+                "cells": cells,
+            }
+        )
+
+    return render(
+        request,
+        "octo/report_detail.html",
+        {
+            "batch": batch,
+            "is_octo_admin": is_admin,
+            "sheets": sheets,
+            "selected_sheet": selected_sheet,
+            "search": search,
+            "page_obj": page_obj,
+            "display_rows": display_rows,
+            "columns": range(1, column_count + 1),
+            "column_count": column_count,
+        },
+    )
+
+
+@login_required
+def octo_orders(request, reconciliation=False):
+
+    if not reconciliation:
+        from django.http import HttpResponseNotAllowed
+
+        from main.services.octo_orders import (
+            get_combined_orders,
+        )
+
+        if request.method not in ("GET", "HEAD"):
+            return HttpResponseNotAllowed(["GET", "HEAD"])
+
+        is_admin, accounts = octo_report_account_scope(request.user)
+
+        context = get_combined_orders(
+            accounts,
+            request.GET,
+        )
+
+        context["is_octo_admin"] = is_admin
+
+        return render(
+            request,
+            "octo/combined_orders.html",
+            context,
+        )
+
+    from collections import Counter
+    from decimal import Decimal
+
+    from django.http import HttpResponseNotAllowed
+
+    if request.method not in ("GET", "HEAD"):
+        return HttpResponseNotAllowed(["GET", "HEAD"])
+    from datetime import date
+
+    from django.core.paginator import Paginator
+
+    from main.services.octo_processors.meesho import (
+        OrderRowValidationError,
+        get_column_mapping,
+        parse_order_row,
+        recognize_order_report,
+    )
+
+    is_admin, accounts = octo_report_account_scope(request.user)
+
+    account_id = request.GET.get("account", "").strip()
+    status = request.GET.get("status", "").strip()
+    search = request.GET.get("q", "").strip()[:200]
+    date_from = request.GET.get("date_from", "").strip()
+    date_to = request.GET.get("date_to", "").strip()
+
+    selected_accounts = accounts
+    filter_error = ""
+
+    if account_id:
+        if (
+            account_id.isascii()
+            and account_id.isdigit()
+            and len(account_id) <= 19
+            and 0 < int(account_id) <= 9223372036854775807
+        ):
+            selected_accounts = accounts.filter(pk=int(account_id))
+        else:
+            selected_accounts = accounts.none()
+            filter_error = "Invalid marketplace account."
+
+    try:
+        start = date.fromisoformat(date_from) if date_from else None
+        end = date.fromisoformat(date_to) if date_to else None
+
+        if start and end and start > end:
+            raise ValueError
+
+    except ValueError:
+        start = end = None
+        filter_error = "Please select a valid date range."
+
+    status_choices = dict(MarketplaceOrder.Status.choices)
+
+    if reconciliation:
+        status_choices = {
+            "customer_return": "Customer Return",
+            "rto_complete": "RTO Complete",
+            "rto_locked": "RTO Locked",
+            "rto_ofd": "RTO OFD",
+            "rto_delivery_failed": "RTO Delivery Failed",
+            "cancelled": "Cancelled",
+        }
+
+    if status and status not in status_choices:
+        filter_error = "Invalid order status."
+
+    batches = (
+        MarketplaceImportBatch.objects.filter(
+            marketplace_account__in=selected_accounts,
+            marketplace_account__marketplace="MEESHO",
+            status="completed",
+        )
+        .select_related(
+            "marketplace_account",
+            "marketplace_account__seller",
+        )
+        .order_by("id")
+    )
+
+    grouped = {}
+    invalid_rows = 0
+    repeated_rows = 0
+    conflicting_orders = set()
+    recognized_reports = set()
+
+    if not filter_error:
+        for batch in batches:
+            sheets = (
+                batch.raw_rows.order_by("sheet_index")
+                .values_list("sheet_index", flat=True)
+                .distinct()
+            )
+
+            for sheet_index in sheets:
+                rows = batch.raw_rows.filter(sheet_index=sheet_index).order_by(
+                    "row_number"
+                )
+
+                header = rows.first()
+
+                if not header:
+                    continue
+
+                if not recognize_order_report(header.row_data):
+                    continue
+
+                recognized_reports.add(batch.pk)
+                mapping = get_column_mapping(header.row_data)
+
+                for raw in rows.exclude(pk=header.pk).iterator():
+                    try:
+                        item = parse_order_row(raw.row_data, mapping)
+                    except OrderRowValidationError:
+                        invalid_rows += 1
+                        continue
+
+                    key = (
+                        batch.marketplace_account_id,
+                        item["marketplace_order_id"],
+                    )
+
+                    if key in grouped:
+                        repeated_rows += 1
+
+                        if grouped[key]["parsed"] != item:
+                            conflicting_orders.add(key)
+
+                        continue
+
+                    grouped[key] = {
+                        "parsed": item,
+                        "account_name": batch.marketplace_account.account_name,
+                        "seller": batch.marketplace_account.seller.company,
+                        "marketplace": batch.marketplace_account.marketplace,
+                        "batch_id": batch.pk,
+                        "row_number": raw.row_number,
+                    }
+
+    warehouse_results = {}
+
+    if reconciliation and not filter_error:
+        from main.services.octo_return_reconciliation import (
+            get_return_reconciliation,
+        )
+
+        warehouse_results = get_return_reconciliation(selected_accounts)
+
+    orders = []
+
+    for key, record in grouped.items():
+        if key in conflicting_orders:
+            continue
+
+        item = dict(record["parsed"])
+
+        if reconciliation:
+            item["reported_status"] = item["status"]
+
+            if item["credit_reason"].strip().upper() == "RTO_DELIVERY_FAILED":
+                item["status"] = "rto_delivery_failed"
+
+            warehouse_key = (
+                key[0],
+                item["marketplace_order_id"],
+                item["seller_sku"],
+            )
+
+            warehouse = warehouse_results.get(warehouse_key)
+
+            if (
+                warehouse
+                and item["status"] == "delivered"
+                and "customer_return" in warehouse["shipment_types"]
+            ):
+                item["status"] = "customer_return"
+
+            if item["status"] not in status_choices:
+                continue
+
+            if warehouse is None:
+                warehouse = {
+                    "awbs": [],
+                    "awb_display": "",
+                    "receipt_ids": [],
+                    "shipment_types": [],
+                    "expected": None,
+                    "received": None,
+                    "good": None,
+                    "bad": None,
+                    "wrong": None,
+                    "missing": None,
+                    "excess": None,
+                    "pending_qc": None,
+                    "awaiting_receipt": None,
+                    "inspected": 0,
+                    "review_required": False,
+                    "internal_sku_mapped": None,
+                    "status": (
+                        "Return Not Confirmed"
+                        if item["status"] == "cancelled"
+                        else "AWB Mapping Pending"
+                    ),
+                }
+
+            else:
+                warehouse = dict(warehouse)
+
+                if warehouse["expected"] > item["quantity"]:
+                    warehouse["review_required"] = True
+                    warehouse["status"] = "Review Required"
+
+                elif (
+                    warehouse["expected"] < item["quantity"]
+                    and item["status"].startswith("rto_")
+                    and not warehouse["review_required"]
+                ):
+                    warehouse["status"] = "Partial AWB Mapping"
+
+            item["warehouse"] = warehouse
+            item["marketplace_account_id"] = key[0]
+
+        if start and item["order_date"] < start:
+            continue
+
+        if end and item["order_date"] > end:
+            continue
+
+        if status and item["status"] != status:
+            continue
+
+        if search:
+            searchable = " ".join(
+                [
+                    item["marketplace_order_id"],
+                    item["seller_sku"],
+                    item["product_name"],
+                    (
+                        item["warehouse"]["awb_display"]
+                        if reconciliation
+                        else item["packet_id"]
+                    ),
+                ]
+            ).casefold()
+
+            if search.casefold() not in searchable:
+                continue
+
+        item.update(
+            {
+                "account_name": record["account_name"],
+                "seller": record["seller"],
+                "marketplace": record["marketplace"],
+                "batch_id": record["batch_id"],
+                "row_number": record["row_number"],
+                "status_label": status_choices.get(item["status"], item["status"]),
+            }
+        )
+
+        orders.append(item)
+
+    orders.sort(
+        key=lambda item: (
+            item["order_date"],
+            item["marketplace_order_id"],
+        ),
+        reverse=True,
+    )
+
+    counts = Counter(item["status"] for item in orders)
+
+    warehouse_totals = {}
+
+    if reconciliation:
+        warehouse_fields = (
+            "expected",
+            "received",
+            "good",
+            "bad",
+            "wrong",
+            "missing",
+            "excess",
+            "pending_qc",
+            "awaiting_receipt",
+            "inspected",
+        )
+
+        for field in warehouse_fields:
+            values = [
+                item["warehouse"][field]
+                for item in orders
+                if item["warehouse"][field] is not None
+            ]
+
+            warehouse_totals[field] = sum(values) if values else None
+
+        warehouse_totals["mapped_orders"] = sum(
+            bool(item["warehouse"]["awbs"]) for item in orders
+        )
+
+        warehouse_totals["review_orders"] = sum(
+            item["warehouse"]["review_required"] for item in orders
+        )
+
+        warehouse_totals["verified_customer_returns"] = sum(
+            "customer_return" in item["warehouse"]["shipment_types"] for item in orders
+        )
+
+        warehouse_totals["verified_cancellation_returns"] = sum(
+            "cancelled_return" in item["warehouse"]["shipment_types"] for item in orders
+        )
+
+        warehouse_totals["mapping_pending_orders"] = sum(
+            item["warehouse"]["status"]
+            in (
+                "AWB Mapping Pending",
+                "Partial AWB Mapping",
+            )
+            for item in orders
+        )
+
+        warehouse_totals["unconfirmed_cancellations"] = sum(
+            item["status"] == "cancelled"
+            and "cancelled_return" not in item["warehouse"]["shipment_types"]
+            for item in orders
+        )
+
+    page_obj = Paginator(orders, 50).get_page(request.GET.get("page"))
+
+    params = request.GET.copy()
+    params.pop("page", None)
+
+    context = {
+        "is_octo_admin": is_admin,
+        "warehouse_totals": warehouse_totals,
+        "accounts": accounts,
+        "selected_account": account_id,
+        "selected_status": status,
+        "status_choices": list(status_choices.items()),
+        "search": search,
+        "date_from": date_from,
+        "date_to": date_to,
+        "filter_error": filter_error,
+        "page_obj": page_obj,
+        "filter_query": params.urlencode(),
+        "total_orders": len(orders),
+        "total_units": sum(item["quantity"] for item in orders),
+        "delivered": counts["delivered"],
+        "customer_return": counts["customer_return"],
+        "rto_delivery_failed": counts["rto_delivery_failed"],
+        "total_rto": sum(
+            counts[key]
+            for key in (
+                "rto_complete",
+                "rto_locked",
+                "rto_ofd",
+                "rto_delivery_failed",
+            )
+        ),
+        "total_reported_value": sum(
+            (
+                item["supplier_discounted_price"]
+                for item in orders
+                if item["supplier_discounted_price"] is not None
+            ),
+            Decimal("0.00"),
+        ),
+        "missing_prices": sum(
+            item["supplier_discounted_price"] is None for item in orders
+        ),
+        "cancelled": counts["cancelled"],
+        "rto_complete": counts["rto_complete"],
+        "rto_locked": counts["rto_locked"],
+        "rto_ofd": counts["rto_ofd"],
+        "shipped": counts["shipped"],
+        "lost": counts["lost"],
+        "unknown": counts["unknown"],
+        "recognized_reports": len(recognized_reports),
+        "invalid_rows": invalid_rows,
+        "repeated_rows": repeated_rows,
+        "conflicting_orders": len(conflicting_orders),
+    }
+
+    return render(
+        request,
+        "octo/returns.html" if reconciliation else "octo/orders.html",
+        context,
+    )
+
+
+@login_required
+def octo_return_reconciliation(request):
+    from django.contrib.auth.views import redirect_to_login
+    from django.http import HttpResponseNotAllowed
+
+    from main.models import MarketplaceOrderObservation
+    from main.services.octo_combined_returns import (
+        get_combined_returns,
+    )
+
+    if not request.user.is_authenticated:
+        return redirect_to_login(request.get_full_path())
+
+    if request.method not in ("GET", "HEAD"):
+        return HttpResponseNotAllowed(["GET", "HEAD"])
+
+    is_admin, accounts = octo_report_account_scope(request.user)
+
+    context = get_combined_returns(accounts, request.GET)
+    context["is_octo_admin"] = is_admin
+
+    context["return_kpis"] = [
+        ("Orders", context["total_orders"], "primary"),
+        ("Order Lines", context["total_items"], "info"),
+        ("Reported Units", context["total_units"], "purple"),
+        ("Reported RTO", context["reported_rto"], "warning"),
+        ("Customer Returns", context["reported_customer_returns"], "danger"),
+        ("Cancelled", context["reported_cancellations"], "warning"),
+    ]
+
+    warehouse = context["warehouse_totals"]
+
+    context["warehouse_kpis"] = [
+        ("Expected", warehouse["expected"], "primary"),
+        ("Received", warehouse["received"], "info"),
+        ("Good", warehouse["good"], "success"),
+        ("Bad", warehouse["bad"], "danger"),
+        ("Wrong", warehouse["wrong"], "danger"),
+        ("Missing", warehouse["missing"], "danger"),
+        ("Excess", warehouse["excess"], "warning"),
+        ("Pending QC", warehouse["pending_qc"], "warning"),
+        ("Awaiting Receipt", warehouse["awaiting_receipt"], "info"),
+        ("Inspected Expected", warehouse["inspected"], "primary"),
+        ("AWB Mapping Pending", warehouse["mapping_pending_items"], "warning"),
+        ("Review Required", warehouse["review_items"], "danger"),
+    ]
+
+    context["has_flipkart"] = any(
+        row["marketplace"] == "FLIPKART" for row in context["marketplace_summary"]
+    )
+
+    # Add source references only for the current page.
+    page_rows = list(context["page_obj"])
+
+    by_item = {row["item_id"]: row for row in page_rows}
+
+    for row in page_rows:
+        row["source_reports"] = []
+
+    observations = (
+        MarketplaceOrderObservation.objects.filter(
+            order_item_id__in=by_item,
+            raw_row__import_batch__marketplace_account__in=accounts,
+        )
+        .values(
+            "order_item_id",
+            "raw_row__import_batch_id",
+            "raw_row__import_batch__marketplace_account_id",
+            "raw_row__row_number",
+        )
+        .order_by(
+            "raw_row__import_batch_id",
+            "raw_row__row_number",
+        )
+    )
+
+    for observation in observations:
+        row = by_item[observation["order_item_id"]]
+
+        if (
+            observation["raw_row__import_batch__marketplace_account_id"]
+            != row["marketplace_account_id"]
+        ):
+            continue
+
+        row["source_reports"].append(
+            {
+                "batch_id": observation["raw_row__import_batch_id"],
+                "row_number": observation["raw_row__row_number"],
+            }
+        )
+
+    return render(
+        request,
+        "octo/combined_returns.html",
+        context,
+    )
+
+
+@login_required
+def octo_report_delete(request, batch_id):
+    import logging
+
+    from django.core.exceptions import PermissionDenied
+    from django.db import transaction
+    from django.db.models.deletion import ProtectedError
+    from django.http import HttpResponseNotAllowed
+
+    logger = logging.getLogger(__name__)
+
+    if request.method != "POST":
+        return HttpResponseNotAllowed(["POST"])
+
+    is_admin, accounts = octo_report_account_scope(request.user)
+
+    if not is_admin:
+        raise PermissionDenied("Only administrators can delete reports.")
+
+    try:
+        with transaction.atomic():
+            report = get_object_or_404(
+                MarketplaceImportBatch.objects.select_for_update(),
+                pk=batch_id,
+                marketplace_account__in=accounts,
+            )
+
+            if report.status in ("pending", "processing"):
+                messages.error(
+                    request, "Reports currently being processed cannot be deleted."
+                )
+                return redirect("octo_reports")
+
+            if report.processing_runs.exists():
+                messages.error(
+                    request, "This report has processing history and cannot be deleted."
+                )
+                return redirect("octo_reports")
+
+            if report.raw_rows.filter(order_observations__isnull=False).exists():
+                messages.error(request, "This report is linked to processed orders.")
+                return redirect("octo_reports")
+
+            file_name = report.file_name
+            archive_name = report.original_file.name
+            storage = report.original_file.storage
+            raw_count = report.raw_rows.count()
+
+            report.raw_rows.all().delete()
+            report.delete()
+
+            def remove_archive():
+                if not archive_name:
+                    return
+
+                try:
+                    storage.delete(archive_name)
+                except Exception:
+                    logger.exception(
+                        "OCTO report archive cleanup failed: %s",
+                        archive_name,
+                    )
+                    messages.warning(
+                        request,
+                        "Report data was deleted, but archive cleanup failed. "
+                        "Please contact the administrator.",
+                    )
+
+            transaction.on_commit(remove_archive)
+
+        messages.success(
+            request, f"Report deleted: {file_name}. {raw_count} raw rows removed."
+        )
+
+    except ProtectedError:
+        messages.error(
+            request, "This report is linked to existing records and cannot be deleted."
+        )
+
+    return redirect("octo_reports")
+
+
+# ============================================================
+# OCTO - WAREHOUSE RETURN RECEIVING
+# ============================================================
+
+
+@login_required
+def octo_warehouse_receiving(request):
+
+    from django.contrib import messages
+    from django.core.exceptions import (
+        PermissionDenied,
+        ValidationError,
+    )
+    from django.db import IntegrityError, OperationalError
+    from django.http import HttpResponseNotAllowed
+    from django.shortcuts import redirect, render
+    from django.utils import timezone
+
+    from main.models import (
+        MarketplaceAccount,
+        MarketplaceWarehouseReceipt,
+    )
+    from main.services.octo_warehouse_receiving import (
+        WarehouseReceivingError,
+    )
+
+    if not request.user.is_active or not request.user.is_superuser:
+        raise PermissionDenied("Warehouse receiving permission required.")
+
+    if request.method not in ("GET", "HEAD", "POST"):
+        return HttpResponseNotAllowed(["GET", "HEAD", "POST"])
+
+    accounts = (
+        MarketplaceAccount.objects.filter(is_active=True)
+        .select_related("seller")
+        .order_by("marketplace", "account_name", "id")
+    )
+
+    if request.GET.get("preview"):
+        return octo_warehouse_receipt_detail(request, receipt_id=None)
+
+    selected_account = request.GET.get("account", "")
+
+    if request.method == "POST":
+        selected_account = request.POST.get("account", "")
+        awb_number = request.POST.get("awb_number", "").strip()
+        courier_name = request.POST.get("courier_name", "").strip()
+
+        try:
+            from main.services.octo_reference_search import (
+                search_return_reference,
+            )
+
+            search_reference = awb_number
+
+            if not search_reference or len(search_reference) > 200:
+                raise WarehouseReceivingError("Enter a valid AWB or order number.")
+
+            account_id = None
+
+            if selected_account:
+                if (
+                    not selected_account.isascii()
+                    or not selected_account.isdigit()
+                    or len(selected_account) > 19
+                    or not 0 < int(selected_account) <= 9223372036854775807
+                ):
+                    raise WarehouseReceivingError("Invalid marketplace account.")
+
+                account_id = int(selected_account)
+
+                if not accounts.filter(pk=account_id).exists():
+                    raise WarehouseReceivingError("Marketplace account is unavailable.")
+
+            matches = search_return_reference(
+                search_reference,
+                user=request.user,
+                account_id=account_id,
+            )
+
+            if not matches["account_ids"]:
+                raise WarehouseReceivingError(
+                    "No matching AWB or order found in imported "
+                    "marketplace reports or saved shipments."
+                )
+
+            physical_awb = request.POST.get("physical_awb", "").strip()
+
+            tracking_match = any(
+                set(item["match_types"]) & {"tracking", "forward_awb", "reverse_awb"}
+                for item in matches["items"]
+            ) or bool(matches["shipments"])
+
+            # Legacy unmatched receipts alone are not
+            # sufficient evidence of a valid tracking number.
+
+            if len(matches["account_ids"]) > 1 or (
+                not tracking_match and not physical_awb
+            ):
+                return render(
+                    request,
+                    "octo/warehouse_reference_results.html",
+                    {
+                        "matches": matches,
+                        "reference": search_reference,
+                        "courier_name": courier_name,
+                        "matching_accounts": accounts.filter(
+                            pk__in=matches["account_ids"]
+                        ),
+                        "physical_awb": physical_awb,
+                        "tracking_match": tracking_match,
+                    },
+                )
+
+            account = accounts.get(pk=matches["account_ids"][0])
+
+            selected_account = str(account.pk)
+
+            if physical_awb:
+                awb_number = physical_awb
+
+            elif not tracking_match:
+                raise WarehouseReceivingError("Enter the actual parcel AWB.")
+
+            from urllib.parse import urlencode
+
+            from django.core import signing
+            from django.urls import reverse
+
+            if not awb_number or len(awb_number) > 200:
+                raise WarehouseReceivingError("Enter a valid AWB number.")
+
+            if len(courier_name) > 150:
+                raise WarehouseReceivingError("Invalid courier name.")
+
+            existing = list(
+                MarketplaceWarehouseReceipt.objects.filter(
+                    marketplace_account=account,
+                    awb_number__iexact=awb_number,
+                )[:2]
+            )
+
+            if len(existing) > 1:
+                raise WarehouseReceivingError(
+                    "Multiple receipts found. Review required."
+                )
+
+            if existing:
+                saved = existing[0]
+
+                if saved.status == "void":
+                    raise WarehouseReceivingError("Receipt is voided. Review required.")
+
+                if (
+                    courier_name
+                    and saved.courier_name
+                    and courier_name.casefold() != saved.courier_name.casefold()
+                ):
+                    raise WarehouseReceivingError(
+                        "Courier differs from existing receipt."
+                    )
+
+                messages.info(request, "Existing receipt found.")
+
+                return redirect(
+                    "octo_warehouse_receipt_detail",
+                    receipt_id=saved.pk,
+                )
+
+            token = signing.dumps(
+                {
+                    "account_id": account.pk,
+                    "awb": awb_number,
+                    "search_reference": search_reference,
+                    "courier": courier_name,
+                    "user_id": request.user.pk,
+                },
+                salt="octo_combined_receiving_v1",
+            )
+
+            return redirect(
+                reverse("octo_warehouse_receiving")
+                + "?"
+                + urlencode({"preview": token})
+            )
+
+        except (
+            WarehouseReceivingError,
+            ValidationError,
+        ) as exc:
+            messages.error(request, str(exc))
+
+        except MarketplaceAccount.DoesNotExist:
+            messages.error(request, "Marketplace account is unavailable.")
+
+        except (IntegrityError, OperationalError):
+            messages.error(request, "Receipt could not be saved. Please scan again.")
+
+        from urllib.parse import urlencode
+
+        from django.urls import reverse
+
+        return redirect(
+            reverse("octo_warehouse_receiving")
+            + "?"
+            + urlencode({"account": selected_account})
+        )
+
+    from main.services.octo_actual_returns import get_actual_returns
+
+    dashboard_accounts = accounts
+
+    receipts = MarketplaceWarehouseReceipt.objects.filter(
+        marketplace_account__in=accounts
+    ).select_related(
+        "marketplace_account",
+        "shipment",
+        "received_by",
+    )
+
+    if selected_account:
+        if (
+            selected_account.isascii()
+            and selected_account.isdigit()
+            and len(selected_account) <= 19
+            and 0 < int(selected_account) <= 9223372036854775807
+            and accounts.filter(pk=int(selected_account)).exists()
+        ):
+            dashboard_accounts = accounts.filter(pk=int(selected_account))
+
+            receipts = receipts.filter(marketplace_account_id=int(selected_account))
+        else:
+            selected_account = ""
+
+    saved_receipts = receipts.exclude(status="void")
+
+    active_receipts = saved_receipts.filter(
+        shipment__isnull=False,
+        shipment__is_verified=True,
+        shipment__shipment_type__in=[
+            "customer_return",
+            "rto",
+            "cancelled_return",
+        ],
+    ).exclude(status="unmatched")
+
+    actual = get_actual_returns(dashboard_accounts)
+
+    warehouse_marketplace_summary = []
+
+    marketplaces = (
+        dashboard_accounts.order_by("marketplace")
+        .values_list("marketplace", flat=True)
+        .distinct()
+    )
+
+    for marketplace in marketplaces:
+        data = actual["by_marketplace"].get(marketplace, {})
+
+        market_receipts = saved_receipts.filter(
+            marketplace_account__marketplace=marketplace
+        )
+
+        totals = data.get("total", {})
+
+        warehouse_marketplace_summary.append(
+            {
+                "marketplace": marketplace,
+                "saved_parcels": market_receipts.count(),
+                "completed_parcels": totals.get("parcels", 0),
+                "unmatched": market_receipts.filter(status="unmatched").count(),
+                "pending_qc": market_receipts.filter(status="pending_qc").count(),
+                "disputed": market_receipts.filter(status="disputed").count(),
+                "customer_return": data.get("customer_return", {}).get("confirmed", 0),
+                "rto": data.get("rto", {}).get("confirmed", 0),
+                "cancelled_return": data.get("cancelled_return", {}).get(
+                    "confirmed", 0
+                ),
+                "received": totals.get("received", 0),
+                "confirmed": totals.get("confirmed", 0),
+                "good": totals.get("good", 0),
+                "bad": totals.get("bad", 0),
+                "wrong": totals.get("wrong", 0),
+                "missing": totals.get("missing", 0),
+                "excess": totals.get("excess", 0),
+            }
+        )
+
+    context = {
+        "accounts": accounts,
+        "selected_account": selected_account,
+        "total_received": saved_receipts.count(),
+        "received_today": saved_receipts.filter(
+            received_at__date=timezone.localdate()
+        ).count(),
+        "unmatched_count": saved_receipts.filter(status="unmatched").count(),
+        "pending_qc_count": saved_receipts.filter(status="pending_qc").count(),
+        "completed_count": actual["total"]["parcels"],
+        "disputed_count": saved_receipts.filter(status="disputed").count(),
+        "actual_returns": actual,
+        "warehouse_marketplace_summary": warehouse_marketplace_summary,
+        "receipts": saved_receipts.order_by("-received_at", "-id")[:50],
+    }
+
+    return render(
+        request,
+        "octo/warehouse_receiving.html",
+        context,
+    )
+
+
+# ============================================================
+# OCTO - WAREHOUSE RECEIPT DETAIL AND ORDER MAPPING
+# ============================================================
+
+
+@login_required
+def octo_warehouse_receipt_detail(request, receipt_id):
+
+    from django.contrib import messages
+    from django.core.exceptions import PermissionDenied, ValidationError
+    from django.db import IntegrityError, OperationalError
+    from django.db.models import Q
+    from django.http import HttpResponseNotAllowed
+    from django.shortcuts import get_object_or_404, redirect, render
+
+    from main.models import (
+        MarketplaceAccount,
+        MarketplaceOrderItem,
+        MarketplaceShipmentItem,
+        MarketplaceWarehouseReceipt,
+    )
+    from main.services.octo_warehouse_mapping import (
+        ALLOWED_RETURN_STATUSES,
+        map_return_receipt,
+    )
+    from main.services.octo_warehouse_qc import (
+        complete_return_qc,
+    )
+    from main.services.octo_warehouse_receiving import (
+        WarehouseReceivingError,
+    )
+
+    if not request.user.is_active or not request.user.is_superuser:
+        raise PermissionDenied("Warehouse mapping permission required.")
+
+    if request.method not in ("GET", "HEAD", "POST"):
+        return HttpResponseNotAllowed(["GET", "HEAD", "POST"])
+
+    from urllib.parse import urlencode
+
+    from django.core import signing
+    from django.db import transaction
+    from django.urls import reverse
+    from django.utils import timezone
+
+    is_preview = receipt_id is None
+    preview_token = ""
+    search_reference = ""
+
+    if is_preview:
+        preview_token = request.GET.get("preview", "")
+
+        try:
+            payload = signing.loads(
+                preview_token,
+                salt="octo_combined_receiving_v1",
+                max_age=3600,
+            )
+
+            if payload["user_id"] != request.user.pk:
+                raise signing.BadSignature("Preview user mismatch.")
+
+        except (
+            signing.BadSignature,
+            KeyError,
+            TypeError,
+        ):
+            messages.error(request, "Preview expired or invalid. Scan again.")
+
+            return redirect("octo_warehouse_receiving")
+
+        account = get_object_or_404(
+            MarketplaceAccount,
+            pk=payload["account_id"],
+            is_active=True,
+        )
+
+        existing = list(
+            MarketplaceWarehouseReceipt.objects.filter(
+                marketplace_account=account,
+                awb_number__iexact=payload["awb"],
+            )[:2]
+        )
+
+        if len(existing) > 1:
+            messages.error(request, "Multiple receipts found. Review required.")
+            return redirect("octo_warehouse_receiving")
+
+        if existing:
+            if existing[0].status == "void":
+                messages.error(request, "Receipt is voided. Review required.")
+                return redirect("octo_warehouse_receiving")
+
+            return redirect(
+                "octo_warehouse_receipt_detail",
+                receipt_id=existing[0].pk,
+            )
+
+        search_reference = payload.get("search_reference", payload["awb"])
+
+        receipt = MarketplaceWarehouseReceipt(
+            marketplace_account=account,
+            awb_number=payload["awb"],
+            courier_name=payload["courier"],
+            status="unmatched",
+        )
+
+        receipt_form_url = (
+            reverse("octo_warehouse_receiving")
+            + "?"
+            + urlencode({"preview": preview_token})
+        )
+
+    else:
+        receipt = get_object_or_404(
+            MarketplaceWarehouseReceipt.objects.select_related(
+                "marketplace_account",
+                "shipment",
+                "received_by",
+            ),
+            pk=receipt_id,
+        )
+
+        receipt_form_url = reverse(
+            "octo_warehouse_receipt_detail",
+            kwargs={"receipt_id": receipt.pk},
+        )
+
+    if request.method == "POST":
+        if request.POST.get("action") == "complete_qc":
+            if is_preview:
+                messages.error(request, "Complete the combined receiving form.")
+                return redirect(receipt_form_url)
+
+            try:
+                if receipt.status != "pending_qc":
+                    raise WarehouseReceivingError("Receipt is not available for QC.")
+
+                if not receipt.shipment_id:
+                    raise WarehouseReceivingError("Complete AWB mapping first.")
+
+                if request.POST.get("confirm_qc") != "yes":
+                    raise WarehouseReceivingError(
+                        "Confirm physical product verification."
+                    )
+
+                shipment_items = list(receipt.shipment.items.all())
+
+                if not shipment_items:
+                    raise WarehouseReceivingError("No mapped shipment products found.")
+
+                item_results = {}
+
+                for shipment_item in shipment_items:
+                    quantities = {}
+
+                    for field in (
+                        "good_quantity",
+                        "damaged_quantity",
+                        "wrong_product_quantity",
+                    ):
+                        raw_value = request.POST.get(
+                            f"{field}_{shipment_item.pk}",
+                            "",
+                        )
+
+                        if (
+                            not raw_value.isascii()
+                            or not raw_value.isdigit()
+                            or len(raw_value) > 10
+                            or int(raw_value) > 2147483647
+                        ):
+                            raise WarehouseReceivingError(
+                                "Enter valid non-negative QC quantities."
+                            )
+
+                        quantities[field] = int(raw_value)
+
+                    received = sum(quantities.values())
+
+                    if received > 2147483647:
+                        raise WarehouseReceivingError(
+                            "Received quantity exceeds allowed limit."
+                        )
+
+                    item_results[shipment_item.pk] = {
+                        **quantities,
+                        "received_quantity": received,
+                        "remarks": request.POST.get(
+                            f"remarks_{shipment_item.pk}",
+                            "",
+                        ),
+                    }
+
+                result = complete_return_qc(
+                    receipt_id=receipt.pk,
+                    item_results=item_results,
+                    qc_by=request.user,
+                    remarks=request.POST.get("qc_remarks", ""),
+                )
+
+                summary = (
+                    f"QC completed. "
+                    f"Received: {result['received_quantity']}, "
+                    f"Good: {result['good_quantity']}, "
+                    f"Bad: {result['damaged_quantity']}, "
+                    f"Wrong: {result['wrong_product_quantity']}, "
+                    f"Missing: {result['missing_quantity']}, "
+                    f"Excess: {result['excess_quantity']}."
+                )
+
+                if result["has_discrepancy"]:
+                    messages.warning(request, summary + " Discrepancy review required.")
+                else:
+                    messages.success(request, summary)
+
+            except (
+                WarehouseReceivingError,
+                ValidationError,
+            ) as exc:
+                messages.error(request, str(exc))
+
+            except (
+                MarketplaceAccount.DoesNotExist,
+                MarketplaceWarehouseReceipt.DoesNotExist,
+            ):
+                messages.error(request, "Receipt or account is unavailable.")
+
+            except (IntegrityError, OperationalError):
+                messages.error(request, "QC could not be saved. Please try again.")
+
+            return redirect(
+                "octo_warehouse_receipt_detail",
+                receipt_id=receipt.pk,
+            )
+
+        try:
+            if receipt.status != "unmatched":
+                raise WarehouseReceivingError("Receipt is not available for mapping.")
+
+            if request.POST.get("confirm_verification") != "yes":
+                raise WarehouseReceivingError(
+                    "Confirm AWB and physical parcel verification."
+                )
+
+            selected_ids = request.POST.getlist("item_ids")
+
+            if not selected_ids or len(selected_ids) > 100:
+                raise WarehouseReceivingError("Select between 1 and 100 order items.")
+
+            item_quantities = {}
+
+            for raw_id in selected_ids:
+                if (
+                    not raw_id.isascii()
+                    or not raw_id.isdigit()
+                    or len(raw_id) > 19
+                    or not 0 < int(raw_id) <= 9223372036854775807
+                ):
+                    raise WarehouseReceivingError("Invalid order item.")
+
+                item_id = int(raw_id)
+
+                if item_id in item_quantities:
+                    raise WarehouseReceivingError("Duplicate order item selection.")
+
+                raw_qty = request.POST.get(f"quantity_{item_id}", "")
+
+                if (
+                    not raw_qty.isascii()
+                    or not raw_qty.isdigit()
+                    or len(raw_qty) > 10
+                    or not 0 < int(raw_qty) <= 2147483647
+                ):
+                    raise WarehouseReceivingError("Enter a valid positive quantity.")
+
+                item_quantities[item_id] = int(raw_qty)
+
+            qc_by_order_item = {}
+
+            for item_id in item_quantities:
+                quantities = {}
+
+                for field in (
+                    "good_quantity",
+                    "damaged_quantity",
+                    "wrong_product_quantity",
+                ):
+                    value = request.POST.get(f"{field}_{item_id}", "")
+
+                    if (
+                        not value.isascii()
+                        or not value.isdigit()
+                        or len(value) > 10
+                        or int(value) > 2147483647
+                    ):
+                        raise WarehouseReceivingError(
+                            "Enter valid QC quantities for every selected product."
+                        )
+
+                    quantities[field] = int(value)
+
+                received = sum(quantities.values())
+
+                if received > 2147483647:
+                    raise WarehouseReceivingError(
+                        "Received quantity exceeds allowed limit."
+                    )
+
+                qc_by_order_item[item_id] = {
+                    **quantities,
+                    "received_quantity": received,
+                    "remarks": request.POST.get(f"qc_remarks_{item_id}", ""),
+                }
+
+            # Receipt, mapping and QC must all succeed.
+
+            with transaction.atomic():
+                if is_preview:
+                    account = MarketplaceAccount.objects.select_for_update().get(
+                        pk=receipt.marketplace_account_id,
+                        is_active=True,
+                    )
+
+                    if MarketplaceWarehouseReceipt.objects.filter(
+                        marketplace_account=account,
+                        awb_number__iexact=receipt.awb_number,
+                    ).exists():
+                        raise WarehouseReceivingError(
+                            "Receipt already exists. Scan again."
+                        )
+
+                    receipt.received_by = request.user
+                    receipt.received_at = timezone.now()
+
+                    receipt.full_clean()
+                    receipt.save(force_insert=True)
+
+                mapping = map_return_receipt(
+                    receipt_id=receipt.pk,
+                    item_quantities=item_quantities,
+                    shipment_type=request.POST.get("shipment_type", ""),
+                    courier_name=request.POST.get("courier_name", ""),
+                    verified_by=request.user,
+                    verification_notes=request.POST.get("verification_notes", ""),
+                )
+
+                shipment_items = list(
+                    MarketplaceShipmentItem.objects.filter(
+                        shipment_id=mapping["shipment_id"]
+                    )
+                )
+
+                qc_results = {
+                    item.pk: qc_by_order_item[item.order_item_id]
+                    for item in shipment_items
+                }
+
+                result = complete_return_qc(
+                    receipt_id=receipt.pk,
+                    item_results=qc_results,
+                    qc_by=request.user,
+                    remarks=request.POST.get("qc_remarks", ""),
+                )
+
+            summary = (
+                f"Receipt saved and QC completed. "
+                f"Received: {result['received_quantity']}, "
+                f"Good: {result['good_quantity']}, "
+                f"Bad: {result['damaged_quantity']}, "
+                f"Wrong: {result['wrong_product_quantity']}, "
+                f"Missing: {result['missing_quantity']}, "
+                f"Excess: {result['excess_quantity']}."
+            )
+
+            if result["has_discrepancy"]:
+                messages.warning(request, summary + " Review discrepancies.")
+            else:
+                messages.success(request, summary)
+
+            return redirect(
+                "octo_warehouse_receipt_detail",
+                receipt_id=result["receipt_id"],
+            )
+
+        except (
+            WarehouseReceivingError,
+            ValidationError,
+        ) as exc:
+            messages.error(request, str(exc))
+
+        except (
+            MarketplaceAccount.DoesNotExist,
+            MarketplaceWarehouseReceipt.DoesNotExist,
+        ):
+            messages.error(request, "Receipt or marketplace account is unavailable.")
+
+        except (IntegrityError, OperationalError):
+            messages.error(request, "Mapping could not be saved. Please try again.")
+
+        return redirect(receipt_form_url)
+
+    search = request.GET.get("q", "").strip()[:200]
+    shipment_type = request.GET.get("shipment_type", "rto")
+
+    if shipment_type not in ALLOWED_RETURN_STATUSES:
+        shipment_type = "rto"
+
+    candidates = []
+    automatic_awb_match = False
+    automatic_awb_notice = ""
+    automatic_item_ids = []
+    suggested_courier = receipt.courier_name
+    awb_matches = []
+
+    if (
+        receipt.status == "unmatched"
+        and not search
+        and receipt.marketplace_account.is_active
+    ):
+        from main.services.octo_reference_search import (
+            search_return_reference,
+        )
+
+        reference = search_reference or str(receipt.awb_number or "").strip()
+
+        matched = search_return_reference(
+            reference,
+            user=request.user,
+            account_id=receipt.marketplace_account_id,
+        )
+
+        matched_ids = {row["item_id"] for row in matched["items"]}
+
+        matched_shipment_ids = [
+            row["id"] for row in matched["shipments"] if row["is_verified"]
+        ]
+
+        matched_ids.update(
+            MarketplaceShipmentItem.objects.filter(
+                shipment_id__in=matched_shipment_ids,
+                order_item__order__marketplace_account_id=(
+                    receipt.marketplace_account_id
+                ),
+            ).values_list("order_item_id", flat=True)
+        )
+
+        awb_matches = list(
+            MarketplaceOrderItem.objects.filter(
+                pk__in=matched_ids,
+                order__marketplace_account_id=(receipt.marketplace_account_id),
+            )
+            .select_related(
+                "order",
+                "internal_sku",
+            )
+            .order_by("id")[:101]
+        )
+
+        if len(awb_matches) > 100:
+            automatic_awb_notice = "Too many AWB matches. Manual review required."
+
+        elif awb_matches:
+            possible_types = {
+                return_type
+                for item in awb_matches
+                for return_type, statuses in ALLOWED_RETURN_STATUSES.items()
+                if item.status in statuses
+            }
+
+            if len(possible_types) == 1:
+                shipment_type = next(iter(possible_types))
+
+                automatic_item_ids = [
+                    item.pk
+                    for item in awb_matches
+                    if item.status in ALLOWED_RETURN_STATUSES[shipment_type]
+                ]
+
+                automatic_awb_match = bool(automatic_item_ids)
+
+                if automatic_awb_match:
+                    couriers = set()
+
+                    for item in awb_matches:
+                        raw = item.raw_data or {}
+                        original = raw.get("original_fields") or {}
+
+                        courier = (
+                            original.get("transname")
+                            or original.get("courier code")
+                            or raw.get("courier_name")
+                            or ""
+                        )
+
+                        courier = str(courier).strip()
+
+                        if courier and len(courier) <= 150:
+                            couriers.add(courier)
+
+                    if not suggested_courier and len(couriers) == 1:
+                        suggested_courier = next(iter(couriers))
+
+            else:
+                automatic_awb_notice = (
+                    "AWB found, but the return type is ambiguous "
+                    "or the order is not eligible. "
+                    "Please verify and search manually."
+                )
+
+        else:
+            automatic_awb_notice = (
+                "No exact AWB match found in imported orders. "
+                "Search using the marketplace order reference."
+            )
+
+    if receipt.status == "unmatched" and (search or automatic_awb_match):
+        items = (
+            MarketplaceOrderItem.objects.filter(
+                order__marketplace_account_id=(receipt.marketplace_account_id),
+                status__in=ALLOWED_RETURN_STATUSES[shipment_type],
+            )
+            .filter(
+                Q(pk__in=automatic_item_ids)
+                if automatic_awb_match
+                else (
+                    Q(order__marketplace_order_id__icontains=search)
+                    | Q(marketplace_order_item_id__icontains=search)
+                    | Q(marketplace_release_id__icontains=search)
+                    | Q(seller_sku__icontains=search)
+                    | Q(product_name__icontains=search)
+                )
+            )
+            .select_related(
+                "order",
+                "internal_sku",
+            )
+            .order_by("-order__order_date", "-id")[:100]
+        )
+
+        allocations = {
+            row["order_item_id"]: row["total"]
+            for row in MarketplaceShipmentItem.objects.filter(
+                order_item_id__in=[item.pk for item in items],
+                shipment__shipment_type__in=[
+                    "rto",
+                    "customer_return",
+                    "cancelled_return",
+                ],
+            )
+            .values("order_item_id")
+            .annotate(total=Sum("quantity"))
+        }
+
+        for item in items:
+            available = item.quantity - allocations.get(item.pk, 0)
+
+            if available > 0:
+                candidates.append(
+                    {
+                        "item": item,
+                        "available_quantity": available,
+                    }
+                )
+
+    receipt_items = (
+        []
+        if is_preview
+        else receipt.items.select_related(
+            "shipment_item",
+            "shipment_item__order_item",
+            "shipment_item__order_item__order",
+        )
+    )
+
+    qc_items = []
+
+    if receipt.status == "pending_qc" and receipt.shipment_id:
+        qc_items = receipt.shipment.items.select_related(
+            "order_item",
+            "order_item__order",
+            "order_item__internal_sku",
+        ).order_by("id")
+
+    qc_totals = None
+
+    if receipt.status == "completed":
+        qc_totals = {
+            "expected": 0,
+            "received": 0,
+            "good": 0,
+            "bad": 0,
+            "wrong": 0,
+            "missing": 0,
+            "excess": 0,
+        }
+
+        for line in receipt_items:
+            qc_totals["expected"] += line.expected_quantity
+            qc_totals["received"] += line.received_quantity
+            qc_totals["good"] += line.good_quantity
+            qc_totals["bad"] += line.damaged_quantity
+            qc_totals["wrong"] += line.wrong_product_quantity
+            qc_totals["missing"] += line.missing_quantity
+            qc_totals["excess"] += line.excess_quantity
+
+    context = {
+        "receipt": receipt,
+        "is_preview": is_preview,
+        "preview_token": preview_token,
+        "receipt_form_url": receipt_form_url,
+        "receipt_items": receipt_items,
+        "qc_items": qc_items,
+        "qc_totals": qc_totals,
+        "search": search,
+        "shipment_type": shipment_type,
+        "candidates": candidates,
+        "automatic_awb_match": automatic_awb_match,
+        "automatic_awb_notice": automatic_awb_notice,
+        "automatic_single_match": (
+            automatic_awb_match and len(awb_matches) == 1 and len(candidates) == 1
+        ),
+        "suggested_courier": suggested_courier,
+        "return_types": [
+            ("rto", "Return to Origin"),
+            ("customer_return", "Customer Return"),
+            ("cancelled_return", "Cancellation Return"),
+        ],
+    }
+
+    return render(
+        request,
+        "octo/warehouse_receipt_detail.html",
+        context,
+    )
+
+
+# ============================================================
+# OCTO WAREHOUSE MANAGEMENT
+# ============================================================
+
+
+@login_required
+def octo_warehouses(request):
+
+    from django import forms
+    from django.contrib import messages
+    from django.core.exceptions import PermissionDenied
+    from django.core.paginator import Paginator
+    from django.db import IntegrityError, transaction
+    from django.db.models import Q
+    from django.http import HttpResponseNotAllowed
+    from django.shortcuts import get_object_or_404, redirect, render
+
+    from main.models import (
+        MarketplaceAccount,
+        OctoWarehouse,
+    )
+
+    if not (request.user.is_active and request.user.is_superuser):
+        raise PermissionDenied
+
+    if request.method not in ("GET", "HEAD", "POST"):
+        return HttpResponseNotAllowed(["GET", "HEAD", "POST"])
+
+    Profile = OctoWarehouse._meta.get_field("seller").related_model
+
+    seller_ids = MarketplaceAccount.objects.filter(is_active=True).values_list(
+        "seller_id",
+        flat=True,
+    )
+
+    sellers = (
+        Profile.objects.filter(Q(pk__in=seller_ids) | Q(octo_warehouses__isnull=False))
+        .distinct()
+        .order_by("pk")
+    )
+
+    class WarehouseForm(forms.ModelForm):
+        class Meta:
+            model = OctoWarehouse
+
+            fields = [
+                "seller",
+                "code",
+                "name",
+                "address",
+                "city",
+                "state",
+                "pin_code",
+                "contact_person",
+                "mobile_number",
+                "is_active",
+            ]
+
+        def __init__(self, *args, **kwargs):
+
+            super().__init__(*args, **kwargs)
+
+            self.fields["seller"].queryset = sellers
+
+            if self.instance.pk:
+                self.fields["seller"].disabled = True
+                self.fields["code"].disabled = True
+
+            for field in self.fields.values():
+                if isinstance(
+                    field.widget,
+                    forms.CheckboxInput,
+                ):
+                    field.widget.attrs["class"] = "form-check-input"
+
+                elif isinstance(
+                    field.widget,
+                    forms.Select,
+                ):
+                    field.widget.attrs["class"] = "form-select"
+
+                else:
+                    field.widget.attrs["class"] = "form-control"
+
+            self.fields["address"].widget.attrs["rows"] = 2
+
+        def clean_code(self):
+
+            return self.cleaned_data["code"].strip().upper()
+
+    def valid_id(value):
+
+        return (
+            isinstance(value, str)
+            and value.isascii()
+            and value.isdigit()
+            and len(value) <= 19
+            and 0 < int(value) <= 9223372036854775807
+        )
+
+    editing = None
+    form = WarehouseForm(initial={"is_active": True})
+
+    if request.method == "POST":
+        action = request.POST.get("action", "")
+
+        if action not in (
+            "create",
+            "update",
+            "activate",
+            "deactivate",
+        ):
+            messages.error(
+                request,
+                "Invalid warehouse action.",
+            )
+
+            return redirect("octo_warehouses")
+
+        warehouse_id = request.POST.get(
+            "warehouse_id",
+            "",
+        )
+
+        if action != "create":
+            if not valid_id(warehouse_id):
+                messages.error(
+                    request,
+                    "Invalid warehouse ID.",
+                )
+
+                return redirect("octo_warehouses")
+
+        try:
+            with transaction.atomic():
+                if action != "create":
+                    editing = get_object_or_404(
+                        OctoWarehouse.objects.select_for_update(),
+                        pk=int(warehouse_id),
+                    )
+
+                if action in (
+                    "activate",
+                    "deactivate",
+                ):
+                    editing.is_active = action == "activate"
+
+                    editing.full_clean()
+
+                    editing.save(
+                        update_fields=[
+                            "is_active",
+                            "updated_at",
+                        ]
+                    )
+
+                    messages.success(
+                        request,
+                        "Warehouse status updated.",
+                    )
+
+                    return redirect("octo_warehouses")
+
+                form = WarehouseForm(
+                    request.POST,
+                    instance=editing,
+                )
+
+                if form.is_valid():
+                    warehouse = form.save(commit=False)
+
+                    warehouse.full_clean()
+                    warehouse.save()
+
+                    messages.success(
+                        request,
+                        (
+                            "Warehouse updated successfully."
+                            if editing
+                            else "Warehouse created successfully."
+                        ),
+                    )
+
+                    return redirect("octo_warehouses")
+
+                messages.error(
+                    request,
+                    "Please correct the warehouse form errors.",
+                )
+
+        except IntegrityError:
+            form.add_error(
+                None,
+                "Warehouse could not be saved. Check duplicate codes.",
+            )
+
+        except Exception as exc:
+            from django.core.exceptions import ValidationError
+
+            if isinstance(exc, ValidationError):
+                form.add_error(
+                    None,
+                    " ".join(exc.messages),
+                )
+
+            else:
+                raise
+
+    elif request.GET.get("edit"):
+        edit_id = request.GET.get("edit", "")
+
+        if valid_id(edit_id):
+            editing = get_object_or_404(
+                OctoWarehouse,
+                pk=int(edit_id),
+            )
+
+            form = WarehouseForm(
+                instance=editing,
+            )
+
+    warehouses = OctoWarehouse.objects.select_related("seller").order_by(
+        "seller_id",
+        "name",
+        "id",
+    )
+
+    search = request.GET.get("q", "").strip()[:200]
+
+    selected_seller = request.GET.get("seller", "").strip()
+
+    selected_status = request.GET.get("status", "").strip()
+
+    filter_error = ""
+
+    if selected_seller:
+        if (
+            valid_id(selected_seller)
+            and sellers.filter(pk=int(selected_seller)).exists()
+        ):
+            warehouses = warehouses.filter(seller_id=int(selected_seller))
+
+        else:
+            warehouses = warehouses.none()
+            filter_error = "Invalid seller filter."
+
+    if selected_status == "active":
+        warehouses = warehouses.filter(is_active=True)
+
+    elif selected_status == "inactive":
+        warehouses = warehouses.filter(is_active=False)
+
+    elif selected_status:
+        warehouses = warehouses.none()
+        filter_error = "Invalid warehouse status."
+
+    if search:
+        warehouses = warehouses.filter(
+            Q(code__icontains=search)
+            | Q(name__icontains=search)
+            | Q(city__icontains=search)
+            | Q(state__icontains=search)
+            | Q(pin_code__icontains=search)
+            | Q(seller__company__icontains=search)
+        )
+
+    total_warehouses = warehouses.count()
+
+    active_warehouses = warehouses.filter(is_active=True).count()
+
+    inactive_warehouses = total_warehouses - active_warehouses
+
+    page_obj = Paginator(
+        warehouses,
+        25,
+    ).get_page(request.GET.get("page"))
+
+    params = request.GET.copy()
+
+    params.pop("page", None)
+    params.pop("edit", None)
+
+    return render(
+        request,
+        "octo/warehouses.html",
+        {
+            "form": form,
+            "editing": editing,
+            "sellers": sellers,
+            "page_obj": page_obj,
+            "total_warehouses": total_warehouses,
+            "active_warehouses": active_warehouses,
+            "inactive_warehouses": inactive_warehouses,
+            "search": search,
+            "selected_seller": selected_seller,
+            "selected_status": selected_status,
+            "filter_error": filter_error,
+            "filter_query": params.urlencode(),
+        },
+    )
+
+
+def octo_returns(request):
+
+    from django.contrib.auth.views import redirect_to_login
+    from django.http import HttpResponseNotAllowed
+
+    from main.services.octo_actual_returns_report import (
+        get_actual_returns_report,
+    )
+
+    if not request.user.is_authenticated:
+        return redirect_to_login(request.get_full_path())
+
+    if request.method not in ("GET", "HEAD"):
+        return HttpResponseNotAllowed(["GET", "HEAD"])
+
+    is_admin, accounts = octo_report_account_scope(request.user)
+
+    context = get_actual_returns_report(
+        accounts,
+        request.GET,
+    )
+
+    context["is_octo_admin"] = is_admin
+
+    return render(
+        request,
+        "octo/actual_returns.html",
+        context,
     )

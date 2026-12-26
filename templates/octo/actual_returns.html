@@ -1,0 +1,355 @@
+
+{% extends "base/main.html" %}
+
+{% block content %}
+
+<div class="container-fluid px-4 py-3">
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h1 class="mb-1">Actual Returns &amp; RTO</h1>
+            <p class="text-muted mb-0">
+                Warehouse-confirmed returns based on completed QC
+            </p>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{% url 'octo_dashboard' %}"
+               class="btn btn-outline-secondary">
+                Dashboard
+            </a>
+
+            <a href="{% url 'octo_return_reconciliation' %}"
+               class="btn btn-outline-primary">
+                Marketplace vs Actual
+            </a>
+
+            {% if request.user.is_superuser %}
+            <a href="{% url 'octo_warehouse_receiving' %}"
+               class="btn btn-primary">
+                <i class="fas fa-barcode me-1"></i>
+                Scan Return AWB
+            </a>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="alert alert-info">
+        Only verified shipments with completed warehouse QC
+        are included. Wrong and excess products are excluded
+        from confirmed original-product quantities.
+        Date filters use the original order date.
+    </div>
+
+    {% if filter_error %}
+    <div class="alert alert-danger">{{ filter_error }}</div>
+    {% endif %}
+
+    <div class="row g-3 mb-4">
+
+        {% for label, value, color in kpis %}
+
+        <div class="col-6 col-md-4 col-xl-2">
+            <div class="card h-100 shadow-sm">
+                <div class="card-body">
+                    <div class="small text-muted mb-2">
+                        {{ label }}
+                    </div>
+                    <h3 class="mb-0 text-{{ color }}">
+                        {{ value }}
+                    </h3>
+                </div>
+            </div>
+        </div>
+
+        {% endfor %}
+
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-header">
+            <strong>Filters</strong>
+        </div>
+
+        <div class="card-body">
+
+            <form method="get" class="row g-3">
+
+                <div class="col-md-3">
+                    <label class="form-label">Marketplace</label>
+                    <select name="marketplace" class="form-select">
+                        <option value="">All Marketplaces</option>
+                        {% for name in marketplaces %}
+                        <option value="{{ name }}"
+                            {% if selected_marketplace == name %}selected{% endif %}>
+                            {{ name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label">Account</label>
+                    <select name="account" class="form-select">
+                        <option value="">All Accounts</option>
+                        {% for account in accounts %}
+                        <option value="{{ account.pk }}"
+                            {% if selected_account == account.pk|stringformat:"s" %}selected{% endif %}>
+                            {{ account.marketplace }} - {{ account.account_name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label">Return Type</label>
+                    <select name="return_type" class="form-select">
+                        <option value="">All Types</option>
+                        {% for value, label in return_choices %}
+                        <option value="{{ value }}"
+                            {% if selected_return_type == value %}selected{% endif %}>
+                            {{ label }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label">Order Date From</label>
+                    <input type="date" name="date_from"
+                           value="{{ date_from }}"
+                           class="form-control">
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label">Order Date To</label>
+                    <input type="date" name="date_to"
+                           value="{{ date_to }}"
+                           class="form-control">
+                </div>
+
+                <div class="col-md-8">
+                    <label class="form-label">Search</label>
+                    <input type="text" name="q"
+                           value="{{ search }}"
+                           class="form-control"
+                           placeholder="Order number, SKU, product or AWB">
+                </div>
+
+                <div class="col-md-4 d-flex align-items-end gap-2">
+                    <button class="btn btn-primary" type="submit">
+                        Apply Filters
+                    </button>
+                    <a href="{% url 'octo_returns' %}"
+                       class="btn btn-outline-secondary">
+                        Reset
+                    </a>
+                </div>
+
+            </form>
+
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-header">
+            <strong>Marketplace-wise Actual Return Units</strong>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Marketplace</th>
+                        <th>Customer Return</th>
+                        <th>RTO</th>
+                        <th>Cancelled Return</th>
+                        <th>Parcels</th>
+                        <th>Received</th>
+                        <th>Good</th>
+                        <th>Bad</th>
+                        <th>Wrong</th>
+                        <th>Missing</th>
+                        <th>Excess</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for row in marketplace_summary %}
+                    <tr>
+                        <td><strong>{{ row.marketplace }}</strong></td>
+                        <td>{{ row.customer_return }}</td>
+                        <td>{{ row.rto }}</td>
+                        <td>{{ row.cancelled_return }}</td>
+                        <td>{{ row.total.parcels }}</td>
+                        <td>{{ row.total.received }}</td>
+                        <td class="text-success">{{ row.total.good }}</td>
+                        <td class="text-danger">{{ row.total.bad }}</td>
+                        <td>{{ row.total.wrong }}</td>
+                        <td>{{ row.total.missing }}</td>
+                        <td>{{ row.total.excess }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="11" class="text-center text-muted">
+                            No marketplace data.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {% if review_required %}
+    <div class="alert alert-warning">
+        Some inconsistent receipt lines were excluded
+        and require review.
+    </div>
+    {% endif %}
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-header">
+            <strong>Actual Return Details</strong>
+        </div>
+
+        <div class="table-responsive">
+
+            <table class="table table-bordered table-hover align-middle mb-0">
+
+                <thead class="table-light">
+                    <tr>
+                        <th>Marketplace</th>
+                        <th>Order Date</th>
+                        <th>Order / Line ID</th>
+                        <th>Seller SKU</th>
+                        <th>Internal SKU</th>
+                        <th>Product</th>
+                        <th>Return Type</th>
+                        <th>AWB / Receipt</th>
+                        <th>Ordered</th>
+                        <th>Expected</th>
+                        <th>Received</th>
+                        <th>Confirmed</th>
+                        <th>Good</th>
+                        <th>Bad</th>
+                        <th>Wrong</th>
+                        <th>Missing</th>
+                        <th>Excess</th>
+                        <th>QC Status</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for row in page_obj %}
+
+                    <tr>
+                        <td>
+                            <strong>{{ row.account.marketplace }}</strong>
+                            <div class="small text-muted">
+                                {{ row.account.account_name }}
+                            </div>
+                        </td>
+
+                        <td>{{ row.order.order_date|date:"d M Y" }}</td>
+
+                        <td>
+                            {{ row.order.marketplace_order_id }}
+                            <div class="small text-muted">
+                                {{ row.item.marketplace_order_item_id }}
+                            </div>
+                        </td>
+
+                        <td>{{ row.item.seller_sku }}</td>
+                        <td>{{ row.item.internal_sku.sku|default:"Unmapped" }}</td>
+                        <td>{{ row.item.product_name }}</td>
+
+                        <td>{{ row.return_label }}</td>
+
+                        <td>
+                            {% for awb in row.awbs %}
+                            <div>{{ awb }}</div>
+                            {% endfor %}
+
+                            {% for receipt_id in row.receipt_ids %}
+                            {% if request.user.is_superuser %}
+                            <a href="{% url 'octo_warehouse_receipt_detail' receipt_id %}"
+                               class="small">
+                                Receipt #{{ receipt_id }}
+                            </a>
+                            {% else %}
+                            <div class="small">
+                                Receipt #{{ receipt_id }}
+                            </div>
+                            {% endif %}
+                            {% endfor %}
+                        </td>
+
+                        <td>{{ row.item.quantity }}</td>
+                        <td>{{ row.quantities.expected }}</td>
+                        <td>{{ row.quantities.received }}</td>
+                        <td class="fw-bold">{{ row.quantities.confirmed }}</td>
+                        <td class="text-success">{{ row.quantities.good }}</td>
+                        <td class="text-danger">{{ row.quantities.bad }}</td>
+                        <td>{{ row.quantities.wrong }}</td>
+                        <td>{{ row.quantities.missing }}</td>
+                        <td>{{ row.quantities.excess }}</td>
+
+                        <td>
+                            {% if row.quantities.bad or row.quantities.wrong or row.quantities.missing or row.quantities.excess %}
+                            <span class="badge bg-warning text-dark">
+                                QC Completed - Review
+                            </span>
+                            {% else %}
+                            <span class="badge bg-success">
+                                QC Completed
+                            </span>
+                            {% endif %}
+                        </td>
+                    </tr>
+
+                    {% empty %}
+
+                    <tr>
+                        <td colspan="18" class="text-center py-4 text-muted">
+                            No completed warehouse returns found.
+                        </td>
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+            </table>
+        </div>
+
+        <div class="card-footer d-flex justify-content-between align-items-center">
+
+            <span class="small text-muted">
+                Page {{ page_obj.number }} of
+                {{ page_obj.paginator.num_pages }}
+            </span>
+
+            <div class="d-flex gap-2">
+
+                {% if page_obj.has_previous %}
+                <a class="btn btn-sm btn-outline-secondary"
+                   href="?{{ filter_query }}&amp;page={{ page_obj.previous_page_number }}">
+                    Previous
+                </a>
+                {% endif %}
+
+                {% if page_obj.has_next %}
+                <a class="btn btn-sm btn-outline-secondary"
+                   href="?{{ filter_query }}&amp;page={{ page_obj.next_page_number }}">
+                    Next
+                </a>
+                {% endif %}
+
+            </div>
+        </div>
+    </div>
+
+</div>
+
+{% endblock %}

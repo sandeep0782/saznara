@@ -1,3 +1,4 @@
+from main.marketplaces.meesho.blouse_color import MEESHO_ALLOWED_BLOUSE_COLORS
 from main.marketplaces.meesho.blouse import MEESHO_ALLOWED_BLOUSE
 from main.marketplaces.meesho.blouse_fabric import MEESHO_ALLOWED_BLOUSE_FABRIC
 from main.marketplaces.meesho.blouse_pattern import MEESHO_ALLOWED_BLOUSE_PATTERN
@@ -26,9 +27,9 @@ def validate_meesho_template(sku_list):
         ),
         (
             "Blouse Color",
-            "COLOR",
+            "BLOUSE_COLOR",
             lambda sku: sku.get_blouse_color_display() if sku.blouse_color else None,
-            MEESHO_ALLOWED_COLORS,
+            MEESHO_ALLOWED_BLOUSE_COLORS,
         ),
         (
             "Border",

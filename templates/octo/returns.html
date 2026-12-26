@@ -1,0 +1,769 @@
+{% extends 'base/main.html' %}
+
+{% block content %}
+<div class="container-fluid px-4 py-4">
+
+    <h1 class="mb-1">Return, RTO &amp; Cancellation Reconciliation</h1>
+    <p class="text-muted">
+        Marketplace returns, physical warehouse receipts and SKU-wise QC
+    </p>
+
+    <div class="d-flex flex-wrap gap-2 mb-4">
+        <a href="{% url 'octo_dashboard' %}"
+           class="btn btn-outline-primary">Dashboard</a>
+        <a href="{% url 'octo_returns' %}"
+           class="btn btn-primary">Returns &amp; RTO</a>
+        {% if request.user.is_superuser %}
+        <a href="{% url 'octo_warehouse_receiving' %}"
+           class="btn btn-success">
+            <i class="fas fa-barcode me-1"></i>
+            Scan Return AWB
+        </a>
+        {% endif %}
+        <a href="{% url 'octo_marketplace_accounts' %}"
+           class="btn btn-outline-primary">Accounts</a>
+        <a href="{% url 'octo_reports' %}"
+           class="btn btn-outline-primary">Reports</a>
+    </div>
+
+    <div class="alert alert-light border">
+        <strong>Marketplace reconciliation report</strong>
+        <div class="small text-muted">
+            Currently supports Meesho order reports.
+            Statuses reflect uploaded reports, not live tracking.
+            Warehouse quantities reflect completed physical QC.
+            Unconfirmed quantities are shown as —.
+            Cancelled orders do not automatically require physical receipt.
+            Good quantities are not yet posted to sellable inventory.
+        </div>
+    </div>
+
+    {% if filter_error %}
+    <div class="alert alert-danger">{{ filter_error }}</div>
+    {% endif %}
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-3">
+
+                <div class="col-lg-3 col-md-6">
+                    <label class="form-label">Marketplace Account</label>
+                    <select name="account" class="form-select">
+                        <option value="">All Accounts</option>
+                        {% for account in accounts %}
+                        <option value="{{ account.id }}"
+                        {% if selected_account == account.id|stringformat:"s" %}
+                        selected
+                        {% endif %}>
+                            {{ account.marketplace }} -
+                            {{ account.account_name }}
+                            ({{ account.seller.company }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-lg-2 col-md-6">
+                    <label class="form-label">Status</label>
+                    <select name="status" class="form-select">
+                        <option value="">All Statuses</option>
+                        {% for value, label in status_choices %}
+                        <option value="{{ value }}"
+                        {% if selected_status == value %}selected{% endif %}>
+                            {{ label }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-lg-2 col-md-6">
+                    <label class="form-label">From Date</label>
+                    <input type="date" name="date_from"
+                           value="{{ date_from }}" class="form-control">
+                </div>
+
+                <div class="col-lg-2 col-md-6">
+                    <label class="form-label">To Date</label>
+                    <input type="date" name="date_to"
+                           value="{{ date_to }}" class="form-control">
+                </div>
+
+                <div class="col-lg-3">
+                    <label class="form-label">Search</label>
+                    <input type="text" name="q"
+                           value="{{ search }}"
+                           placeholder="Order ID, SKU, Product, AWB"
+                           class="form-control">
+                </div>
+
+                <div class="col-12">
+                    <button class="btn btn-primary">Apply Filters</button>
+                    <a href="{% url 'octo_returns' %}"
+                       class="btn btn-outline-secondary">Reset</a>
+                </div>
+
+            </form>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-xl-3 col-md-6">
+            <div class="card shadow-sm h-100 octo-kpi-card octo-kpi-primary">
+                <div class="card-body">
+                    <div class="text-muted">Reconciliation Orders</div>
+                    <h3 class=" mb-0">{{ total_orders }}</h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="card shadow-sm h-100 octo-kpi-card octo-kpi-info">
+                <div class="card-body">
+                    <div class="text-muted">Reported Units</div>
+                    <h3 class=" mb-0">{{ total_units }}</h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="card shadow-sm h-100 octo-kpi-card octo-kpi-danger">
+                <div class="card-body">
+                    <div class="text-muted">Total RTO</div>
+                    <h3 class="text-warning mb-0">{{ total_rto }}</h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="card shadow-sm h-100 octo-kpi-card octo-kpi-warning">
+                <div class="card-body">
+                    <div class="text-muted">Cancelled</div>
+                    <h3 class="text-danger mb-0">{{ cancelled }}</h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="card shadow-sm h-100 octo-kpi-card octo-kpi-danger">
+                <div class="card-body">
+                    <div class="text-muted">RTO Complete</div>
+                    <h3 class="text-warning mb-0">{{ rto_complete }}</h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="card shadow-sm h-100 octo-kpi-card octo-kpi-warning">
+                <div class="card-body">
+                    <div class="text-muted">RTO Locked</div>
+                    <h3 class=" mb-0">{{ rto_locked }}</h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="card shadow-sm h-100 octo-kpi-card octo-kpi-warning">
+                <div class="card-body">
+                    <div class="text-muted">RTO OFD</div>
+                    <h3 class=" mb-0">{{ rto_ofd }}</h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="card shadow-sm h-100 octo-kpi-card octo-kpi-danger">
+                <div class="card-body">
+                    <div class="text-muted">RTO Delivery Failed</div>
+                    <h3 class="text-danger mb-0">{{ rto_delivery_failed }}</h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="card shadow-sm h-100 octo-kpi-card octo-kpi-danger">
+                <div class="card-body">
+                    <div class="text-muted">Verified Customer Returns</div>
+                    <h3 class="mb-0">
+                        {{ warehouse_totals.verified_customer_returns }}
+                    </h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="card shadow-sm h-100 octo-kpi-card octo-kpi-purple">
+                <div class="card-body">
+                    <div class="text-muted">Reported Order Value</div>
+                    <h3 class=" mb-0">₹{{ total_reported_value|floatformat:'2g' }}</h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="card shadow-sm h-100 octo-kpi-card octo-kpi-success">
+                <div class="card-body">
+                    <div class="text-muted">QC Confirmed Received</div>
+                    <h3 class="mb-0">
+                        {{ warehouse_totals.received|default_if_none:"—" }}
+                    </h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+            <div class="card shadow-sm h-100 octo-kpi-card octo-kpi-success">
+                <div class="card-body">
+                    <div class="text-muted">Good Qty</div>
+                    <h3 class="text-success mb-0">
+                        {{ warehouse_totals.good|default_if_none:"—" }}
+                    </h3>
+                </div>
+            </div>
+        </div>
+</div>
+
+
+<div id="warehouse-reconciliation-summary"
+     class="mb-4">
+
+    <h5 class="mb-3">Warehouse Reconciliation</h5>
+
+    <div class="row g-3">
+
+        <div class="col-xl-3 col-md-6">
+
+            <div class="card shadow-sm h-100 octo-kpi-card octo-kpi-success">
+
+                <div class="card-body">
+
+                    <div class="text-muted">AWB Mapped Orders</div>
+
+                    <h3 class=" mb-0">
+                        {{ warehouse_totals.mapped_orders|default_if_none:"—" }}
+                    </h3>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+
+            <div class="card shadow-sm h-100 octo-kpi-card octo-kpi-warning">
+
+                <div class="card-body">
+
+                    <div class="text-muted">AWB Mapping Pending</div>
+
+                    <h3 class="text-warning mb-0">
+                        {{ warehouse_totals.mapping_pending_orders|default_if_none:"—" }}
+                    </h3>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+
+            <div class="card shadow-sm h-100 octo-kpi-card octo-kpi-warning">
+
+                <div class="card-body">
+
+                    <div class="text-muted">Verified Cancellation Returns</div>
+
+                    <h3 class=" mb-0">
+                        {{ warehouse_totals.verified_cancellation_returns|default_if_none:"—" }}
+                    </h3>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+
+            <div class="card shadow-sm h-100 octo-kpi-card octo-kpi-warning">
+
+                <div class="card-body">
+
+                    <div class="text-muted">Unconfirmed Cancellations</div>
+
+                    <h3 class="text-warning mb-0">
+                        {{ warehouse_totals.unconfirmed_cancellations|default_if_none:"—" }}
+                    </h3>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+
+            <div class="card shadow-sm h-100 octo-kpi-card octo-kpi-info">
+
+                <div class="card-body">
+
+                    <div class="text-muted">Mapped Return Qty</div>
+
+                    <h3 class=" mb-0">
+                        {{ warehouse_totals.expected|default_if_none:"—" }}
+                    </h3>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+
+            <div class="card shadow-sm h-100 octo-kpi-card octo-kpi-warning">
+
+                <div class="card-body">
+
+                    <div class="text-muted">Awaiting Receipt Qty</div>
+
+                    <h3 class="text-warning mb-0">
+                        {{ warehouse_totals.awaiting_receipt|default_if_none:"—" }}
+                    </h3>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+
+            <div class="card shadow-sm h-100 octo-kpi-card octo-kpi-warning">
+
+                <div class="card-body">
+
+                    <div class="text-muted">Pending QC Qty</div>
+
+                    <h3 class="text-warning mb-0">
+                        {{ warehouse_totals.pending_qc|default_if_none:"—" }}
+                    </h3>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+
+            <div class="card shadow-sm h-100 octo-kpi-card octo-kpi-info">
+
+                <div class="card-body">
+
+                    <div class="text-muted">Inspected Expected Qty</div>
+
+                    <h3 class=" mb-0">
+                        {{ warehouse_totals.inspected|default_if_none:"—" }}
+                    </h3>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+
+            <div class="card shadow-sm h-100 octo-kpi-card octo-kpi-danger">
+
+                <div class="card-body">
+
+                    <div class="text-muted">Bad Qty</div>
+
+                    <h3 class="text-danger mb-0">
+                        {{ warehouse_totals.bad|default_if_none:"—" }}
+                    </h3>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+
+            <div class="card shadow-sm h-100 octo-kpi-card octo-kpi-danger">
+
+                <div class="card-body">
+
+                    <div class="text-muted">Wrong Product Qty</div>
+
+                    <h3 class="text-danger mb-0">
+                        {{ warehouse_totals.wrong|default_if_none:"—" }}
+                    </h3>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+
+            <div class="card shadow-sm h-100 octo-kpi-card octo-kpi-danger">
+
+                <div class="card-body">
+
+                    <div class="text-muted">Missing Qty</div>
+
+                    <h3 class="text-danger mb-0">
+                        {{ warehouse_totals.missing|default_if_none:"—" }}
+                    </h3>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+
+            <div class="card shadow-sm h-100 octo-kpi-card octo-kpi-warning">
+
+                <div class="card-body">
+
+                    <div class="text-muted">Excess Qty</div>
+
+                    <h3 class="text-warning mb-0">
+                        {{ warehouse_totals.excess|default_if_none:"—" }}
+                    </h3>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="col-xl-3 col-md-6">
+
+            <div class="card shadow-sm h-100 octo-kpi-card octo-kpi-danger">
+
+                <div class="card-body">
+
+                    <div class="text-muted">Orders Requiring Review</div>
+
+                    <h3 class="text-danger mb-0">
+                        {{ warehouse_totals.review_orders|default_if_none:"—" }}
+                    </h3>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <div class="small text-muted mt-3">
+        Warehouse totals cover all filtered orders.
+        Actual quantities include completed QC records only.
+        Pending and disputed quantities are not assumed to be zero.
+        Excess and wrong products require further review.
+    </div>
+
+</div>
+
+{% if missing_prices %}
+    <div class="alert alert-warning">
+        {{ missing_prices }} records have missing prices.
+        Reported value may be incomplete.
+    </div>
+    {% endif %}
+
+    {% if invalid_rows or conflicting_orders %}
+    <div class="alert alert-warning">
+        Invalid rows: {{ invalid_rows }}.
+        Conflicting orders excluded: {{ conflicting_orders }}.
+        Review the source reports before reconciliation.
+    </div>
+    {% endif %}
+
+    <div class="card shadow-sm mb-4">
+
+        <div class="card-header bg-white py-3">
+            <strong>Reconciliation Details</strong>
+            <div class="small text-muted">
+                {{ total_orders }} sub-orders |
+                {{ recognized_reports }} recognized reports |
+                {{ repeated_rows }} repeated references
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-hover table-bordered mb-0 align-middle"
+                   style="min-width:2300px; font-size:13px;">
+
+                <thead class="table-light">
+                    <tr>
+                        <th>Date</th>
+                        <th>Account</th>
+                        <th>Sub-order No.</th>
+                        <th>SKU</th>
+                        <th>Product</th>
+                        <th>Size</th>
+                        <th>Status</th>
+                        <th class="text-end">Qty</th>
+                        <th class="text-end">Listed Price*</th>
+                        <th class="text-end">Discounted Price*</th>
+                        <th>AWB</th>
+                        <th>Expected Return</th>
+                        <th>Actual Received</th>
+                        <th class="text-success">Good Qty</th>
+                        <th class="text-danger">Bad Qty</th>
+                        <th>Wrong Qty</th>
+                        <th>Missing Qty</th>
+                        <th>Excess Qty</th>
+                        <th>Pending QC</th>
+                        <th>Awaiting Receipt</th>
+                        <th>Reconciliation Status</th>
+                        <th>Source</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for order in page_obj %}
+                    <tr>
+                        <td class="text-nowrap">
+                            {{ order.order_date|date:"d M Y" }}
+                        </td>
+                        <td>{{ order.account_name }}</td>
+                        <td>{{ order.marketplace_order_id }}</td>
+                        <td>{{ order.seller_sku }}</td>
+                        <td style="min-width:220px">
+                            {{ order.product_name }}
+                        </td>
+                        <td>{{ order.size }}</td>
+                        <td class="text-nowrap">
+                            {% if order.status == 'delivered' %}
+                            <span class="badge bg-success">
+                            {% elif order.status == 'cancelled' %}
+                            <span class="badge bg-danger">
+                            {% else %}
+                            <span class="badge bg-secondary">
+                            {% endif %}
+                                {{ order.status_label }}
+                            </span>
+                            <div class="small text-muted">
+                                {{ order.credit_reason }}
+                            </div>
+
+                            {% if order.reported_status != order.status %}
+
+                                <div class="small text-muted">
+                                    Original status:
+                                    {{ order.reported_status }}
+                                </div>
+
+                            {% endif %}
+                        </td>
+                        <td class="text-end">{{ order.quantity }}</td>
+                        <td class="text-end">
+                            {{ order.supplier_listed_price|default_if_none:"—" }}
+                        </td>
+                        <td class="text-end">
+                            {{ order.supplier_discounted_price|default_if_none:"—" }}
+                        </td>
+                        <td style="min-width:160px">
+
+                            {% for awb in order.warehouse.awbs %}
+
+                                <div class="small fw-bold">
+                                    {{ awb }}
+                                </div>
+
+                            {% empty %}
+
+                                <span class="text-muted">—</span>
+
+                            {% endfor %}
+
+                            {% if request.user.is_superuser %}
+
+                                {% for receipt_id in order.warehouse.receipt_ids %}
+
+                                    <div class="small">
+
+                                        <a href="{% url 'octo_warehouse_receipt_detail' receipt_id %}">
+                                            Receipt #{{ receipt_id }}
+                                        </a>
+
+                                    </div>
+
+                                {% endfor %}
+
+                            {% endif %}
+
+                        </td>
+
+                        <td class="text-center">
+                            {{ order.warehouse.expected|default_if_none:"—" }}
+                        </td>
+
+                        <td class="text-center fw-bold">
+                            {{ order.warehouse.received|default_if_none:"—" }}
+                        </td>
+
+                        <td class="text-center text-success fw-bold">
+                            {{ order.warehouse.good|default_if_none:"—" }}
+                        </td>
+
+                        <td class="text-center text-danger fw-bold">
+                            {{ order.warehouse.bad|default_if_none:"—" }}
+                        </td>
+
+                        <td class="text-center">
+                            {{ order.warehouse.wrong|default_if_none:"—" }}
+                        </td>
+
+                        <td class="text-center text-danger">
+                            {{ order.warehouse.missing|default_if_none:"—" }}
+                        </td>
+
+                        <td class="text-center text-warning">
+                            {{ order.warehouse.excess|default_if_none:"—" }}
+                        </td>
+
+                        <td class="text-center">
+                            {{ order.warehouse.pending_qc|default_if_none:"—" }}
+                        </td>
+
+                        <td class="text-center">
+                            {{ order.warehouse.awaiting_receipt|default_if_none:"—" }}
+                        </td>
+
+                        <td style="min-width:180px">
+
+                            {% if order.warehouse.status == 'QC Completed' %}
+
+                                <span class="badge bg-success">
+                                    QC Completed
+                                </span>
+
+                            {% elif order.warehouse.review_required %}
+
+                                <span class="badge bg-danger">
+                                    Review Required
+                                </span>
+
+                            {% elif order.warehouse.status == 'Return Not Confirmed' %}
+
+                                <span class="badge bg-secondary">
+                                    Return Not Confirmed
+                                </span>
+
+                            {% else %}
+
+                                <span class="badge bg-warning text-dark">
+                                    {{ order.warehouse.status }}
+                                </span>
+
+                            {% endif %}
+
+                            {% if order.warehouse.awbs %}
+
+                                <div class="small text-muted mt-1">
+
+                                    Inspected expected qty:
+                                    {{ order.warehouse.inspected }}
+                                    /
+                                    {{ order.warehouse.expected }}
+
+                                </div>
+
+                                {% if order.warehouse.internal_sku_mapped == False %}
+
+                                    <div class="small text-danger mt-1">
+                                        Internal SKU mapping pending
+                                    </div>
+
+                                {% endif %}
+
+                            {% endif %}
+
+                            {% for shipment_type in order.warehouse.shipment_types %}
+
+                                <div class="small text-muted">
+
+                                    {% if shipment_type == 'customer_return' %}
+                                        Verified Customer Return
+                                    {% elif shipment_type == 'cancelled_return' %}
+                                        Verified Cancellation Return
+                                    {% elif shipment_type == 'rto' %}
+                                        Verified RTO
+                                    {% endif %}
+
+                                </div>
+
+                            {% endfor %}
+
+                        </td>
+                        <td class="text-nowrap">
+                            <a href="{% url 'octo_report_detail' order.batch_id %}">
+                                Report #{{ order.batch_id }}
+                            </a>
+                            <div class="small text-muted">
+                                Row {{ order.row_number }}
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="22" class="text-center py-5 text-muted">
+                            No reconciliation records match the selected filters.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+
+            </table>
+        </div>
+
+        <div class="card-footer bg-white">
+            <div class="d-flex justify-content-between align-items-center">
+
+                <span class="small text-muted">
+                    Page {{ page_obj.number }}
+                    of {{ page_obj.paginator.num_pages }}
+                </span>
+
+                <div class="d-flex gap-2">
+                    {% if page_obj.has_previous %}
+                    <a class="btn btn-sm btn-outline-primary"
+                       href="?{% if filter_query %}{{ filter_query }}&amp;{% endif %}page={{ page_obj.previous_page_number }}">
+                        Previous
+                    </a>
+                    {% endif %}
+
+                    {% if page_obj.has_next %}
+                    <a class="btn btn-sm btn-outline-primary"
+                       href="?{% if filter_query %}{{ filter_query }}&amp;{% endif %}page={{ page_obj.next_page_number }}">
+                        Next
+                    </a>
+                    {% endif %}
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <p class="small text-muted">
+        * Prices are original reported supplier price values in INR.
+        Unit versus line price basis is not yet verified.
+        These values are not confirmed revenue or payments.
+    </p>
+
+</div>
+{% endblock %}

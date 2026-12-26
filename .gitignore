@@ -67,3 +67,6 @@ htmlcov/
 # ==========================
 *.egg-info/
 .eggs/mbdb/db.sqlite3
+
+# OCTO private marketplace reports
+/private_media/
