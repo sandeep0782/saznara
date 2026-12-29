@@ -2,11 +2,12 @@ from typing import ClassVar
 
 from django.contrib import admin
 
-from main.models import SKU, VMS, Brand, Gender, MarketplaceMapping
+from main.models import SKU, VMS, Brand, Gender, MarketplaceAccount, MarketplaceMapping
 
 admin.site.register(Brand)
 admin.site.register(Gender)
 admin.site.register(VMS)
+admin.site.register(MarketplaceAccount)
 
 
 @admin.register(SKU)

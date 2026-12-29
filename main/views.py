@@ -2009,6 +2009,10 @@ def Snapdeal_Template(request, sku_list):
             "",
             "",
             blouse_pattern,
+            "",
+            "",
+            "",
+            "",
             blouse_fabric,
             color,  # blouse color
             border,
@@ -2017,6 +2021,10 @@ def Snapdeal_Template(request, sku_list):
             "Saree",
             "",
             blouse_pattern,
+            "",
+            "",
+            "",
+            "",
             occasion,
             border_width,
             # keep remaining values exactly same as your existing list
