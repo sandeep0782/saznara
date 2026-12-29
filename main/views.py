@@ -3664,7 +3664,10 @@ def octo_reports(request):
 
     def process_stored_report(batch):
 
-        if not request.user.is_superuser or not request.user.is_active:
+        if not accounts.filter(pk=batch.marketplace_account_id).exists():
+            raise PermissionDenied
+
+        if not request.user.is_authenticated or not request.user.is_active:
             raise PermissionDenied
 
         if (
@@ -3752,7 +3755,7 @@ def octo_reports(request):
 
     # Manual processing / retry of an existing report.
     if request.method == "POST" and request.POST.get("action") == "process_report":
-        if not request.user.is_superuser or not request.user.is_active:
+        if not request.user.is_authenticated or not request.user.is_active:
             raise PermissionDenied
 
         from django.shortcuts import get_object_or_404
@@ -3939,13 +3942,7 @@ def octo_reports(request):
                 and not classification.get("header_only")
                 and batch.marketplace_account.marketplace in PROCESSORS
             ):
-                if request.user.is_superuser:
-                    process_stored_report(batch)
-                else:
-                    messages.info(
-                        request,
-                        "Order report stored. Awaiting administrator processing.",
-                    )
+                process_stored_report(batch)
 
             return redirect("octo_reports")
 
@@ -4148,7 +4145,7 @@ def octo_reports(request):
         {
             "is_octo_admin": is_admin,
             "can_process_reports": (
-                request.user.is_superuser and request.user.is_active
+                request.user.is_authenticated and request.user.is_active
             ),
             "supported_order_processors": tuple(PROCESSORS),
             "form": form,

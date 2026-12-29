@@ -429,10 +429,9 @@ def process_order_reports(account_id, batch_ids, processed_by):
         not processed_by
         or not processed_by.is_authenticated
         or not processed_by.is_active
-        or not processed_by.is_superuser
     ):
         raise OrderProcessingError(
-            "Initial permanent processing requires a superuser."
+            "An active authenticated user is required."
         )
 
     batch_ids = sorted(set(batch_ids))
@@ -448,6 +447,29 @@ def process_order_reports(account_id, batch_ids, processed_by):
 
         if not account.is_active:
             raise OrderProcessingError("Account is inactive.")
+
+        is_admin = (
+            processed_by.is_superuser
+            or processed_by.groups.filter(name="Admin").exists()
+        )
+
+        if not is_admin:
+            from main.models import Profile
+
+            authorized = Profile.objects.filter(
+                pk=account.seller_id,
+                user=processed_by,
+                user_role="Supplier",
+                is_active=True,
+                is_approved=True,
+                user__is_active=True,
+            ).exists()
+
+            if not authorized:
+                raise OrderProcessingError(
+                    "You are not authorized to process reports for this account."
+                )
+
 
 
 
