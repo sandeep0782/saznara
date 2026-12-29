@@ -2,7 +2,7 @@
     <nav class="sb-sidenav accordion sb-sidenav-dark" id="sidenavAccordion">
         <div class="sb-sidenav-menu">
             <div class="nav">
-                <div class="sb-sidenav-menu-heading">Core</div>
+                <div class="sb-sidenav-menu-heading">Workspace</div>
                 <a class="nav-link {% if request.resolver_match.url_name == 'home' or request.resolver_match.url_name == 'octo_dashboard' %}active{% endif %}" href="{% url 'home' %}">
                     <div class="sb-nav-link-icon"><i
                             class="fas fa-tachometer-alt"></i></div>
@@ -28,7 +28,7 @@
                     <div class="sb-nav-link-icon">
                         <i class="fas fa-undo-alt"></i>
                     </div>
-                    Actual Returns &amp; RTO
+                    Returns &amp; RTO
                 </a>
 
                 <a class="nav-link {% if request.resolver_match.url_name == 'octo_return_reconciliation' %}active{% endif %}"
@@ -36,7 +36,7 @@
                     <div class="sb-nav-link-icon">
                         <i class="fas fa-exchange-alt"></i>
                     </div>
-                    Marketplace vs Actual
+                    Reconciliation
                 </a>
 
                 {% if request.user.is_superuser %}
@@ -76,44 +76,39 @@
                 </a>
                 {% endif %}
 
-                <div class="sb-sidenav-menu-heading">SKU</div>
-                <a class="nav-link" href="{% url 'view_sku' %}">
+                <div class="sb-sidenav-menu-heading">Product Management</div>
+                <a class="nav-link {% if request.resolver_match.url_name == 'view_sku' %}active{% endif %}" href="{% url 'view_sku' %}">
                     <div class="sb-nav-link-icon"><i
                             class="fas fa-chart-area"></i></div>
-                    SKU
+                    SKU Management
                 </a>
-                <!-- <a class="nav-link" href="{% url 'view_sku' %}">View</a> -->
+                <!-- <a class="nav-link {% if request.resolver_match.url_name == 'view_sku' %}active{% endif %}" href="{% url 'view_sku' %}">View</a> -->
 
                 <a class="nav-link collapsed" href="#" data-bs-toggle="collapse"
                     data-bs-target="#bag" aria-expanded="false"
                     aria-controls="bag">
                     <div class="sb-nav-link-icon"><i
                             class="fas fa-columns"></i></div>
-                    Master
+                    Master Data
                     <div class="sb-sidenav-collapse-arrow"><i
                             class="fas fa-angle-down"></i></div>
                 </a>
                 <div class="collapse" id="bag" aria-labelledby="headingOne"
                     data-bs-parent="#sidenavAccordion">
                     <nav class="sb-sidenav-menu-nested nav">
-                        <a class="nav-link"
-                            href="{% url 'view_article_type' %}">Article </a>
-                        <a class="nav-link"
-                            href="{% url 'view_brand' %}">Brand</a>
-                        <a class="nav-link"
-                            href="{% url 'view_color' %}">Color</a>
-                        <a class="nav-link"
-                            href="{% url 'view_gender' %}">Gender</a>
-                        <a class="nav-link"
-                            href="{% url 'view_size' %}">Size</a>
-                        <a class="nav-link" href="{% url 'view_uom' %}">Unit</a>
+                        <a class="nav-link {% if request.resolver_match.url_name == 'view_article_type' %}active{% endif %}" href="{% url 'view_article_type' %}">Article </a>
+                        <a class="nav-link {% if request.resolver_match.url_name == 'view_brand' %}active{% endif %}" href="{% url 'view_brand' %}">Brand</a>
+                        <a class="nav-link {% if request.resolver_match.url_name == 'view_color' %}active{% endif %}" href="{% url 'view_color' %}">Color</a>
+                        <a class="nav-link {% if request.resolver_match.url_name == 'view_gender' %}active{% endif %}" href="{% url 'view_gender' %}">Gender</a>
+                        <a class="nav-link {% if request.resolver_match.url_name == 'view_size' %}active{% endif %}" href="{% url 'view_size' %}">Size</a>
+                        <a class="nav-link {% if request.resolver_match.url_name == 'view_uom' %}active{% endif %}" href="{% url 'view_uom' %}">Unit</a>
                     </nav>
                 </div>
 
 
-                <div class="sb-sidenav-menu-heading">Interface</div>
+                <div class="sb-sidenav-menu-heading">Operations</div>
 
-                <a class="nav-link" href="{% url 'view_vms' %}">
+                <a class="nav-link {% if request.resolver_match.url_name == 'view_vms' %}active{% endif %}" href="{% url 'view_vms' %}">
                     <div class="sb-nav-link-icon"><i class="fa fa-video-camera" aria-hidden="true"></i></div>
                     VMS
                 </a>
@@ -130,10 +125,9 @@
                     aria-labelledby="headingOne"
                     data-bs-parent="#sidenavAccordion">
                     <nav class="sb-sidenav-menu-nested nav">
-                        <a class="nav-link" href="{% url 'view_vms' %}">
+                        <a class="nav-link {% if request.resolver_match.url_name == 'view_vms' %}active{% endif %}" href="{% url 'view_vms' %}">
                             View</a>
-                        <a class="nav-link"
-                            href="{% url 'record_video' %}">Add</a>
+                        <a class="nav-link {% if request.resolver_match.url_name == 'record_video' %}active{% endif %}" href="{% url 'record_video' %}">Add</a>
                     </nav>
                 </div> -->
                 {% if request.user.is_superuser %}
@@ -195,7 +189,7 @@
                 {% endif %}
 
                 {% if request.user.is_superuser %}
-                <div class="sb-sidenav-menu-heading">Addons</div>
+                <div class="sb-sidenav-menu-heading">Administration</div>
 
                 <a class="nav-link collapsed" href="#" data-bs-toggle="collapse"
                     data-bs-target="#admin" aria-expanded="false"
@@ -209,10 +203,8 @@
                 <div class="collapse" id="admin" aria-labelledby="headingOne"
                     data-bs-parent="#sidenavAccordion">
                     <nav class="sb-sidenav-menu-nested nav">
-                        <a class="nav-link"
-                            href="{% url 'view_vendors' %}">Vendors </a>
-                        <a class="nav-link"
-                            href="{% url 'download_database' %}">Backup </a>
+                        <a class="nav-link {% if request.resolver_match.url_name == 'view_vendors' %}active{% endif %}" href="{% url 'view_vendors' %}">Vendors </a>
+                        <a class="nav-link {% if request.resolver_match.url_name == 'download_database' %}active{% endif %}" href="{% url 'download_database' %}">Backup </a>
                     </nav>
                 </div>
 
@@ -230,8 +222,27 @@
             </div>
         </div>
         <div class="sb-sidenav-footer">
-            <div class="small">Logged in as:</div>
-            {{request.user}}
+
+    <div class="octo-user-card">
+        <div class="octo-user-avatar">
+            <i class="fas fa-user"></i>
+        </div>
+        <div class="octo-user-details">
+            <div class="octo-user-name">
+                {{ request.user.get_full_name|default:request.user.username }}
+            </div>
+            <div class="octo-user-role">
+                {% if request.user.is_superuser %}
+                    Administrator
+                {% elif request.user.is_staff %}
+                    Staff
+                {% else %}
+                    User workspace
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
         </div>
     </nav>
 </div>

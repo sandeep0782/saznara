@@ -322,53 +322,465 @@
         font-size: 12px;
     }
 }
+
+/* Scoped catalogue refresh */
+.sku-page { --sku-accent:#4f46e5; color:#243247; min-width:0; }
+.sku-heading {display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:22px;flex-wrap:wrap;}
+.sku-eyebrow {font-size:11px;letter-spacing:1.4px;font-weight:700;color:#64748b;}
+.sku-heading h1 {font-size:clamp(24px,3vw,32px);font-weight:750;letter-spacing:-.8px;margin:5px 0;}
+.sku-heading p {margin:0;color:#64748b;font-size:14px;}
+.sku-count {background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:12px 20px;display:grid;gap:2px;min-width:140px;}
+.sku-count span {font-size:12px;color:#64748b;}.sku-count strong {font-size:24px;color:#312e81;}
+.sku-panel {border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 4px 18px #0f172a08;min-width:0;}
+.sku-toolbar {background:#fff;border-bottom:1px solid #e2e8f0;border-radius:14px 14px 0 0!important;padding:16px;}
+.sku-search {display:flex;gap:6px;}.sku-search input {min-width:0;border-radius:8px;}
+.sku-page .btn {border-radius:8px;font-size:13px;font-weight:600;}
+.sku-page .btn-primary {background:var(--sku-accent);border-color:var(--sku-accent);}
+.sku-scroll {overflow:auto;max-width:100%;max-height:70vh;overscroll-behavior-x:contain;}
+.sku-table {font-size:13px;min-width:1100px;border-collapse:separate;border-spacing:0;}
+.sku-table thead th {position:sticky;top:0;z-index:2;background:#f1f5f9;color:#475569;font-size:11px;text-transform:uppercase;letter-spacing:.35px;padding:12px 10px;border-bottom:1px solid #dbe3ee;}
+.sku-table tbody td {padding:10px;border-bottom:1px solid #edf2f7;}
+.sku-table tbody tr:hover td {background:#f8faff;}
+.sku-image-gallery {display:flex;gap:5px;max-width:290px;overflow-x:auto;padding:3px;}
+.sku-page .sku-image {flex-shrink:0;width:44px;height:58px;}
+.sku-table .btn {padding:6px 9px;min-height:32px;}
+.sku-page .copy-text {color:var(--sku-accent);font-weight:650;}
+.sku-page :focus-visible {outline:2px solid var(--sku-accent);outline-offset:2px;}
+.sku-pagination {padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+.sku-pagination nav,.sku-pagination ul {margin:0!important;}.sku-pagination ul {gap:4px;}.sku-pagination .page-link {border-radius:7px;font-size:13px;}
+.sku-pagination .active .page-link {background:var(--sku-accent);border-color:var(--sku-accent);}
+.sku-empty {text-align:center;padding:36px!important;color:#64748b;}
+@media(max-width:767px){.sku-page{padding-top:16px!important}.sku-heading{gap:10px}.sku-count{padding:8px 12px;min-width:110px}.sku-toolbar{padding:12px}.sku-toolbar .dropdown-menu{max-width:calc(100vw - 40px)}.sku-scroll{max-height:65vh}.sku-pagination{justify-content:center}.sku-table .btn{min-height:40px}.sku-page .sku-image{width:42px;height:56px}}
+@media(prefers-reduced-motion:reduce){.sku-page *,#imageModal *{animation:none!important;transition:none!important;}}
+
 </style>
 
 
-<div class="container-fluid px-4">
+<style id="sku-compact-layout">
 
-    <h4 class="mt-4">Sku View</h4>
+.octo-ui main > .container-fluid.sku-page {
+    padding: 12px !important;
+}
 
-    <ol class="breadcrumb mb-4">
-        <li class="breadcrumb-item">
-            <a href="">Home</a>
-        </li>
-        <li class="breadcrumb-item active">
-            Sku
-        </li>
-    </ol>
+.octo-ui main .sku-page .sku-toolbar {
+    padding: 10px 12px !important;
+    background: #ffffff;
+}
+
+.sku-compact-title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 9px;
+}
+
+.octo-ui main .sku-compact-title h1 {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -.4px;
+    line-height: 1.3;
+    margin: 0 !important;
+    white-space: nowrap;
+}
+
+.sku-inline-count {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 9px;
+    background: #eef2ff;
+    color: #4338ca;
+    border: 1px solid #e0e7ff;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.sku-search-column {
+    min-width: 0;
+}
+
+.sku-page .sku-search {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin: 0 !important;
+}
+
+.octo-ui main .sku-page .sku-search .form-control {
+    min-height: 36px;
+    height: 36px;
+    min-width: 0;
+    font-size: 12px;
+    padding: 7px 10px;
+}
+
+.octo-ui main .sku-toolbar .btn {
+    min-height: 36px;
+    padding: 7px 12px !important;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.sku-page .sku-panel {
+    margin-bottom: 10px !important;
+}
+
+.octo-ui main .sku-page .sku-toolbar .row {
+    --bs-gutter-y: 8px;
+    --bs-gutter-x: 12px;
+}
+
+@media (max-width: 991.98px) {
+    .octo-ui main .sku-compact-title h1 {
+        font-size: 19px;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .octo-ui main > .container-fluid.sku-page {
+        padding: 8px !important;
+    }
+
+    .octo-ui main .sku-page .sku-toolbar {
+        padding: 10px !important;
+    }
+
+    .sku-toolbar .btn {
+        min-height: 40px !important;
+    }
+}
+
+</style>
+
+<style id="sku-compact-table">
+
+.octo-ui main .sku-page .sku-table {
+    font-size: 12px !important;
+    line-height: 1.35;
+    margin-bottom: 0 !important;
+}
+
+.octo-ui main .sku-page .sku-table thead th {
+    padding: 7px 8px !important;
+    font-size: 11px !important;
+    font-weight: 650;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+.octo-ui main .sku-page .sku-table tbody td {
+    padding: 4px 8px !important;
+    vertical-align: middle !important;
+    font-size: 12px !important;
+    line-height: 1.35;
+}
+
+.octo-ui main .sku-page .sku-image {
+    width: 32px !important;
+    height: 42px !important;
+    object-fit: cover;
+    border-radius: 5px;
+}
+
+.octo-ui main .sku-page .sku-table .btn {
+    min-height: 28px !important;
+    min-width: 28px;
+    padding: 4px 6px !important;
+    font-size: 11px !important;
+    line-height: 1.3;
+    border-radius: 5px;
+}
+
+.octo-ui main .sku-page .sku-table .btn i {
+    font-size: 12px;
+    margin: 0;
+}
+
+.octo-ui main .sku-page .sku-table .badge {
+    font-size: 10px;
+    padding: 4px 6px;
+}
+
+.octo-ui main .sku-page .sku-table tbody tr:hover {
+    background-color: #f5f7ff;
+}
+
+.octo-ui main .sku-page .sku-pagination {
+    padding: 8px 12px !important;
+}
+
+.octo-ui main .sku-page .sku-pagination .page-link {
+    padding: 5px 9px;
+    font-size: 12px;
+}
+
+@media (max-width: 767.98px) {
+    .octo-ui main .sku-page .sku-table tbody td {
+        padding: 5px 7px !important;
+    }
+
+    .octo-ui main .sku-page .sku-table .btn {
+        min-height: 36px !important;
+        min-width: 36px;
+    }
+}
+
+</style>
+
+<style id="sku-action-icons">
+
+.octo-ui main .sku-page .sku-table .sku-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    min-height: 30px !important;
+    padding: 0 !important;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    box-shadow: none;
+    text-decoration: none;
+    transition: background .15s ease,
+                border-color .15s ease,
+                transform .15s ease;
+}
+
+.octo-ui main .sku-page .sku-table .sku-action i {
+    font-size: 14px;
+    line-height: 1;
+    margin: 0 !important;
+}
+
+.sku-page .sku-table .sku-action-copy {
+    background: #eef2ff;
+    color: #4f46e5;
+}
+
+.sku-page .sku-table .sku-action-delete {
+    background: #fef2f2;
+    color: #dc2626;
+}
+
+.sku-page .sku-table .sku-action-edit {
+    background: #eff6ff;
+    color: #2563eb;
+}
+
+.sku-page .sku-table .sku-action-print {
+    background: #f1f5f9;
+    color: #475569;
+}
+
+.sku-page .sku-table .sku-action-barcode {
+    background: #f0fdfa;
+    color: #0d9488;
+}
+
+.sku-page .sku-table .sku-action-stock {
+    background: #fff7ed;
+    color: #ea580c;
+}
+
+.octo-ui main .sku-page .sku-table .sku-action:hover {
+    border-color: currentColor;
+    filter: brightness(.96);
+    transform: translateY(-1px);
+}
+
+.octo-ui main .sku-page .sku-table .sku-action:active {
+    transform: translateY(0);
+}
+
+.sku-stock-zero-mark {
+    position: absolute;
+    right: 2px;
+    bottom: 1px;
+    font-size: 9px;
+    font-weight: 800;
+    line-height: 1;
+    background: #fff7ed;
+    border-radius: 3px;
+    padding: 1px 2px;
+}
+
+.sku-page .sku-table td:has(.sku-action) {
+    text-align: center;
+    white-space: nowrap;
+}
+
+@media (max-width: 767.98px) {
+    .octo-ui main .sku-page .sku-table .sku-action {
+        width: 36px;
+        height: 36px;
+        min-width: 36px;
+        min-height: 36px !important;
+    }
+}
+
+</style>
+
+<style id="sku-action-visibility">
+
+.octo-ui main .sku-page .sku-table .sku-action {
+    width: 34px !important;
+    height: 34px !important;
+    min-width: 34px !important;
+    min-height: 34px !important;
+    padding: 0 !important;
+    opacity: 1;
+    border-radius: 7px;
+    border-width: 1px !important;
+    border-style: solid !important;
+}
+
+.octo-ui main .sku-page .sku-table .sku-action i {
+    font-size: 17px !important;
+    color: inherit !important;
+    opacity: 1 !important;
+    line-height: 1 !important;
+}
+
+.octo-ui main .sku-page .sku-table .sku-action-copy {
+    background: #e0e7ff !important;
+    color: #4338ca !important;
+    border-color: #a5b4fc !important;
+}
+
+.octo-ui main .sku-page .sku-table .sku-action-delete {
+    background: #fee2e2 !important;
+    color: #b91c1c !important;
+    border-color: #fca5a5 !important;
+}
+
+.octo-ui main .sku-page .sku-table .sku-action-edit {
+    background: #dbeafe !important;
+    color: #1d4ed8 !important;
+    border-color: #93c5fd !important;
+}
+
+.octo-ui main .sku-page .sku-table .sku-action-print {
+    background: #e2e8f0 !important;
+    color: #334155 !important;
+    border-color: #94a3b8 !important;
+}
+
+.octo-ui main .sku-page .sku-table .sku-action-barcode {
+    background: #ccfbf1 !important;
+    color: #0f766e !important;
+    border-color: #5eead4 !important;
+}
+
+.octo-ui main .sku-page .sku-table .sku-action-stock {
+    background: #ffedd5 !important;
+    color: #c2410c !important;
+    border-color: #fdba74 !important;
+}
+
+.octo-ui main .sku-page .sku-table .sku-action:hover {
+    filter: brightness(.90);
+}
+
+.sku-stock-zero-mark {
+    background: #ffedd5 !important;
+    color: #c2410c !important;
+    font-size: 10px !important;
+}
+
+@media (max-width: 767.98px) {
+    .octo-ui main .sku-page .sku-table .sku-action {
+        width: 40px !important;
+        height: 40px !important;
+        min-width: 40px !important;
+        min-height: 40px !important;
+    }
+}
+
+</style>
+
+<style id="sku-fontawesome-fix">
+
+.octo-ui main .sku-page .sku-table .sku-action svg,
+.octo-ui main .sku-page .sku-table .sku-action i {
+    display: inline-block !important;
+    width: 15px !important;
+    height: 15px !important;
+    font-size: 15px !important;
+    color: inherit !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    flex-shrink: 0;
+    margin: 0 !important;
+}
+
+.octo-ui main .sku-page .sku-action svg path {
+    fill: currentColor;
+}
+
+.octo-ui main .sku-page .sku-toolbar .btn svg {
+    display: inline-block !important;
+    width: 14px;
+    height: 14px;
+    color: inherit;
+}
+
+.octo-ui main .sku-page .octo-export-item svg {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+}
+
+.octo-ui #sidebarToggle {
+    color: #475569 !important;
+}
+
+.octo-ui #sidebarToggle svg {
+    color: #475569 !important;
+    opacity: 1 !important;
+}
+
+</style>
+
+<div class="container-fluid sku-page px-3 py-2">
 
 
     <!-- =========================================================
          SKU CARD
          ========================================================= -->
 
-    <div class="card mb-4">
+    <div class="card sku-panel mb-4">
 
-        <div class="card-header">
+        <div class="card-header sku-toolbar">
 
             <div class="row align-items-center g-2">
 
                 <!-- Title -->
-                <div class="col-12 col-md-3">
-                    <div class="fw-bold">
-                        <i class="fas fa-table me-1"></i>
-                        Sku List
-                    </div>
-                </div>
+<div class="col-12 col-lg-auto">
+    <div class="sku-compact-title">
+        <h1>SKU Management</h1>
+        <span class="sku-inline-count">
+            {{ sku.paginator.count }} SKUs
+        </span>
+    </div>
+</div>
 
 
                 <!-- Search -->
-                <div class="col-12 col-md-5">
+                <div class="col-12 col-sm col-lg sku-search-column">
 
-                    <form method="GET">
+                    <form method="GET" class="sku-search">
 
                         <input
                             class="form-control"
                             type="search"
                             name="search"
                             value="{{ search_query }}"
-                            placeholder="Search by SKU">
+                            placeholder="Search by SKU" aria-label="Search by SKU">
+<button type="submit" class="btn btn-outline-primary" aria-label="Search"><i class="fas fa-search"></i></button>
+{% if search_query %}<a href="?page=1" class="btn btn-outline-secondary" aria-label="Clear search">Clear</a>{% endif %}
 
                         <input
                             type="hidden"
@@ -381,95 +793,289 @@
 
 
                 <!-- Actions -->
-                <div class="col-12 col-md-4">
+                <div class="col-12 col-sm-auto col-lg-auto">
                     <div class="d-flex flex-wrap justify-content-md-end align-items-center gap-2">
 
                         <!-- Add SKU -->
                         <a href="{% url 'add_sku' %}"
-                        class="btn btn-primary rounded-pill px-4 py-2 shadow-sm">
-                            <i class="bi bi-plus-circle me-2"></i>
+                        class="btn btn-primary px-3 py-2">
+                            <i class="fa-solid fa-circle-plus me-2"></i>
                             Add SKU
                         </a>
 
-                        <!-- Marketplace Export Dropdown -->
-                        <div class="dropdown">
+                        <style id="octo-export-style">
 
-                            <button
-                                class="btn btn-success dropdown-toggle rounded-pill px-4 py-2 shadow-sm"
-                                type="button"
-                                data-bs-toggle="dropdown"
-                                aria-expanded="false">
+.octo-ui main .octo-export-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    min-height: 40px;
+    padding: 9px 16px;
+    background: #ffffff;
+    color: #4338ca;
+    border: 1px solid #c7d2fe;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: all .18s ease;
+}
 
-                                <i class="bi bi-cloud-arrow-down me-2"></i>
-                                Export Marketplace
-                            </button>
+.octo-ui main .octo-export-button:hover,
+.octo-ui main .octo-export-button.show {
+    background: #eef2ff;
+    border-color: #818cf8;
+    color: #4338ca;
+}
 
-                            <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0 rounded-4 p-2">
+.octo-export-button::after {
+    margin-left: 4px;
+    font-size: 11px;
+}
 
-                                <li>
-                                    <h6 class="dropdown-header text-uppercase fw-bold">
-                                        Select Marketplace
-                                    </h6>
-                                </li>
+.octo-export .octo-export-menu {
+    width: 300px;
+    max-width: calc(100vw - 32px);
+    max-height: min(550px, 75vh);
+    overflow-y: auto;
+    padding: 8px;
+    margin-top: 10px !important;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    box-shadow: 0 12px 40px rgba(15,23,42,.14);
+}
 
-                                <!-- Meesho -->
-                                <li>
-                                    <a class="dropdown-item rounded-3 py-2 text-primary fw-semibold"
-                                    href="?search={{ search_query|urlencode }}&export=meesho">
-                                        <i class="bi bi-bag-heart-fill me-2"></i>
-                                        Meesho
-                                    </a>
-                                </li>
+.octo-export-header {
+    padding: 12px 10px 14px;
+    margin-bottom: 5px;
+    border-bottom: 1px solid #edf0f5;
+}
 
-                                <!-- Flipkart -->
-                                <li>
-                                    <a class="dropdown-item rounded-3 py-2 text-warning fw-semibold"
-                                    href="?search={{ search_query|urlencode }}&export=flipkart">
-                                        <i class="bi bi-cart-fill me-2"></i>
-                                        Flipkart
-                                    </a>
-                                </li>
+.octo-export-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #172033;
+}
 
-                                <!-- Snapdeal -->
-                                <li>
-                                    <a class="dropdown-item rounded-3 py-2 text-danger fw-semibold"
-                                    href="?search={{ search_query|urlencode }}&export=snapdeal">
-                                        <i class="bi bi-box-seam-fill me-2"></i>
-                                        Snapdeal
-                                    </a>
-                                </li>
+.octo-export-subtitle {
+    margin-top: 4px;
+    font-size: 11px;
+    color: #64748b;
+}
 
-                                <!-- Myntra -->
-                                <li>
-                                    <a class="dropdown-item rounded-3 py-2 text-info fw-semibold"
-                                    href="?search={{ search_query|urlencode }}&export=myntra">
-                                        <i class="bi bi-stars me-2"></i>
-                                        Myntra
-                                    </a>
-                                </li>
-                                       <!-- Nykaa -->
-                                <li>
-                                    <a class="dropdown-item rounded-3 py-2 text-danger fw-semibold"
-                                    href="?search={{ search_query|urlencode }}&export=nykaa">
-                                        <i class="bi bi-bag-heart-fill me-2"></i>
-                                        Nykaa
-                                    </a>
-                                </li>
+.octo-export .octo-export-item {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 9px;
+    margin: 2px 0;
+    border-radius: 9px;
+    color: #172033;
+    white-space: normal;
+    transition: background .15s ease;
+}
 
-                                <li><hr class="dropdown-divider"></li>
+.octo-export .octo-export-item:hover,
+.octo-export .octo-export-item:focus {
+    background: #f1f5f9;
+    color: #4338ca;
+}
 
-                                <!-- MYSMME -->
-                                <li>
-                                    <a class="dropdown-item rounded-3 py-2 bg-success text-white fw-semibold"
-                                    href="?search={{ search_query|urlencode }}&export=mysmme">
-                                        <i class="bi bi-shop me-2"></i>
-                                        MYSMME
-                                    </a>
-                                </li>
-                                 <!-- MYSMME -->
-                                
-                            </ul>
-                        </div>
+.octo-market-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+    border-radius: 9px;
+    font-size: 18px;
+    font-weight: 800;
+}
+
+.octo-market-details {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+}
+
+.octo-market-name {
+    font-size: 13px;
+    font-weight: 650;
+    color: #172033;
+}
+
+.octo-market-description {
+    font-size: 10.5px;
+    color: #64748b;
+    margin-top: 3px;
+}
+
+.octo-market-download {
+    color: #94a3b8;
+    font-size: 14px;
+}
+
+.octo-export-item:hover .octo-market-download {
+    color: #4f46e5;
+}
+
+.octo-export-footer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 13px 10px 7px;
+    margin-top: 6px;
+    border-top: 1px solid #edf0f5;
+    color: #64748b;
+    font-size: 11px;
+}
+
+.octo-export-footer i {
+    color: #059669;
+    font-size: 16px;
+}
+
+@media (max-width: 575.98px) {
+    .octo-export .octo-export-menu {
+        width: 270px;
+    }
+
+    .octo-export .octo-export-item {
+        min-height: 48px;
+    }
+}
+
+</style>
+<!-- Marketplace Export Dropdown -->
+<div class="dropdown octo-export">
+    <button class="btn octo-export-button dropdown-toggle"
+            type="button"
+            data-bs-toggle="dropdown"
+            aria-expanded="false">
+        <i class="fa-solid fa-download"></i>
+        <span>Export</span>
+    </button>
+
+    <ul class="dropdown-menu dropdown-menu-end octo-export-menu">
+        <li class="octo-export-header">
+            <div class="octo-export-title">Export catalogue</div>
+            <div class="octo-export-subtitle">
+                Select your marketplace format
+            </div>
+        </li>
+
+        <li>
+            <a class="dropdown-item octo-export-item"
+               href="?search={{ search_query|urlencode }}&export=meesho">
+                <span class="octo-market-icon"
+                      style="background:#fce7f3;color:#a21caf">
+                    M
+                </span>
+                <span class="octo-market-details">
+                    <span class="octo-market-name">Meesho</span>
+                    <span class="octo-market-description">
+                        Marketplace export
+                    </span>
+                </span>
+                <i class="fa-solid fa-download octo-market-download"></i>
+            </a>
+        </li>
+
+        <li>
+            <a class="dropdown-item octo-export-item"
+               href="?search={{ search_query|urlencode }}&export=flipkart">
+                <span class="octo-market-icon"
+                      style="background:#fef3c7;color:#2563eb">
+                    F
+                </span>
+                <span class="octo-market-details">
+                    <span class="octo-market-name">Flipkart</span>
+                    <span class="octo-market-description">
+                        Marketplace export
+                    </span>
+                </span>
+                <i class="fa-solid fa-download octo-market-download"></i>
+            </a>
+        </li>
+
+        <li>
+            <a class="dropdown-item octo-export-item"
+               href="?search={{ search_query|urlencode }}&export=myntra">
+                <span class="octo-market-icon"
+                      style="background:#fff1f2;color:#e11d48">
+                    M
+                </span>
+                <span class="octo-market-details">
+                    <span class="octo-market-name">Myntra</span>
+                    <span class="octo-market-description">
+                        Marketplace export
+                    </span>
+                </span>
+                <i class="fa-solid fa-download octo-market-download"></i>
+            </a>
+        </li>
+
+        <li>
+            <a class="dropdown-item octo-export-item"
+               href="?search={{ search_query|urlencode }}&export=snapdeal">
+                <span class="octo-market-icon"
+                      style="background:#ffe4e6;color:#be123c">
+                    S
+                </span>
+                <span class="octo-market-details">
+                    <span class="octo-market-name">Snapdeal</span>
+                    <span class="octo-market-description">
+                        Marketplace export
+                    </span>
+                </span>
+                <i class="fa-solid fa-download octo-market-download"></i>
+            </a>
+        </li>
+
+        <li>
+            <a class="dropdown-item octo-export-item"
+               href="?search={{ search_query|urlencode }}&export=nykaa">
+                <span class="octo-market-icon"
+                      style="background:#fce7f3;color:#db2777">
+                    N
+                </span>
+                <span class="octo-market-details">
+                    <span class="octo-market-name">Nykaa</span>
+                    <span class="octo-market-description">
+                        Marketplace export
+                    </span>
+                </span>
+                <i class="fa-solid fa-download octo-market-download"></i>
+            </a>
+        </li>
+
+        <li>
+            <a class="dropdown-item octo-export-item"
+               href="?search={{ search_query|urlencode }}&export=mysmme">
+                <span class="octo-market-icon"
+                      style="background:#e0e7ff;color:#4338ca">
+                    M
+                </span>
+                <span class="octo-market-details">
+                    <span class="octo-market-name">MySMME</span>
+                    <span class="octo-market-description">
+                        Marketplace export
+                    </span>
+                </span>
+                <i class="fa-solid fa-download octo-market-download"></i>
+            </a>
+        </li>
+
+        <li class="octo-export-footer">
+            <i class="fa-solid fa-file-excel"></i>
+            Marketplace-specific templates
+        </li>
+    </ul>
+</div>
 
                     </div>
                 </div>
@@ -483,9 +1089,10 @@
              TABLE
              ===================================================== -->
 
-        <div class="card-body table-responsive">
+        <div class="card-body p-0">
+<div class="sku-scroll" tabindex="0" role="region" aria-label="SKU catalogue table">
 
-            <table class="table table-striped table-bordered sku-table">
+            <table class="table table-hover sku-table mb-0">
 
                 <thead>
 
@@ -516,7 +1123,7 @@
                         {% endif %}
 
                         <th>Edit</th>
-                        <th>Barcode</th>
+                        <th>SKU Label</th>
                         <th>Barcode</th>
                         <th>Meesho Stock</th>
                     </tr>
@@ -534,10 +1141,7 @@
                         <td>
                             {{ sku.start_index|add:forloop.counter0 }}
                         </td>
-
-
-                        </td>
-                        <td>
+<td>
                             <div class="sku-image-gallery">
 
                                 {% for image_url in i.image_urls %}
@@ -546,7 +1150,7 @@
                                         <img
                                             src="{{ image_url }}"
                                             alt="Image {{ forloop.counter }}"
-                                            class="sku-image"
+                                            class="sku-image" role="button" tabindex="0"
                                             loading="lazy"
                                             onclick="openModal(this.src, '{{ i.sku|escapejs }}')"
                                         >
@@ -570,7 +1174,7 @@
                         <td>
 
                             <span
-                                class="copy-text"
+                                class="copy-text" role="button" tabindex="0"
                                 data-copy="{{ i.sku }}"
                                 title="Click to copy">
 
@@ -639,11 +1243,11 @@
                         <td>
 
                             <a
-                                class="btn btn-success"
+                                class="btn sku-action sku-action-copy"
                                 href="{% url 'copy_sku' i.id %}"
-                                title="Copy SKU">
+                                title="Duplicate SKU" aria-label="Duplicate SKU">
 
-                                <i class="fas fa-copy"></i>
+                                <i class="fa-regular fa-copy" aria-hidden="true"></i>
 
                             </a>
 
@@ -656,12 +1260,12 @@
                         <td>
 
                             <a
-                                class="btn btn-danger"
+                                class="btn sku-action sku-action-delete"
                                 href="{% url 'delete_sku' i.id %}"
                                 onclick="return confirm('Are you sure you want to delete this SKU?');"
-                                title="Delete SKU">
+                                title="Delete SKU" aria-label="Delete SKU">
 
-                                <i class="fas fa-trash"></i>
+                                <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
 
                             </a>
 
@@ -674,11 +1278,11 @@
                         <td>
 
                             <a
-                                class="btn btn-primary"
+                                class="btn sku-action sku-action-edit"
                                 href="{% url 'change_sku' i.id %}"
-                                title="Edit SKU">
+                                title="Edit SKU" aria-label="Edit SKU">
 
-                                <i class="fas fa-edit"></i>
+                                <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
 
                             </a>
 
@@ -689,11 +1293,11 @@
                         <td>
 
                             <a
-                                class="btn btn-warning"
+                                class="btn sku-action sku-action-print"
                                 href="{% url 'print_sku' i.id %}"
-                                title="Print SKU">
+                                title="Print SKU Label" aria-label="Print SKU Label">
 
-                                <i class="fas fa-print"></i>
+                                <i class="fa-solid fa-print" aria-hidden="true"></i>
 
                             </a>
 
@@ -704,11 +1308,11 @@
                         <td>
 
                             <a
-                                class="btn btn-secondary"
+                                class="btn sku-action sku-action-barcode"
                                 href="{% url 'print_barcode' i.id %}"
-                                title="Print Barcode">
+                                title="Print Barcode" aria-label="Print Barcode">
 
-                                <i class="fas fa-print"></i>
+                                <i class="fa-solid fa-barcode" aria-hidden="true"></i>
 
                             </a>
 
@@ -725,10 +1329,7 @@
                             {% csrf_token %}
 
                             <button type="submit"
-                                    class="btn btn-danger btn-sm rounded-pill">
-                                <i class="bi bi-box-seam me-1"></i>
-                                Set 0
-                            </button>
+                                    class="btn sku-action sku-action-stock" title="Set Meesho Stock to Zero" aria-label="Set Meesho Stock to Zero"><i class="fa-solid fa-box" aria-hidden="true"></i><span class="sku-stock-zero-mark" aria-hidden="true">0</span></button>
 
                         </form>
 
@@ -738,11 +1339,14 @@
 
                     </tr>
 
-                    {% endfor %}
-
+                    {% empty %}
+<tr><td colspan="{% if request.user.is_staff or request.user.is_superuser or user.profile.user_role == 2 %}19{% else %}18{% endif %}" class="sku-empty">No SKUs found. Try another search or add a product.</td></tr>
+{% endfor %}
                 </tbody>
 
             </table>
+</div>
+<div class="sku-pagination"><span class="text-muted small">Showing {{ sku.start_index }}–{{ sku.end_index }} of {{ sku.paginator.count }} SKUs</span>
 
 
             <!-- =================================================
@@ -859,7 +1463,7 @@
         </nav>
 
         {% endif %}
-
+</div>
         </div>
 
     </div>
@@ -992,6 +1596,9 @@ function openModal(src, sku) {
        ========================================================= */
 
     document.addEventListener("DOMContentLoaded", function () {
+        document.querySelectorAll('.sku-page [role="button"]').forEach(el => {
+            el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); } });
+        });
 
         document
             .querySelectorAll(".copy-text")

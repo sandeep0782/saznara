@@ -718,3 +718,612 @@
 }
 
 /* END OCTO DASHBOARD KPI SYSTEM V3 */
+
+/* OCTO MODERN NAVIGATION V4 */
+
+.octo-ui {
+    --octo-nav-bg: #101827;
+    --octo-nav-surface: #1b2638;
+    --octo-nav-text: #cbd5e1;
+    --octo-nav-muted: #94a3b8;
+    --octo-nav-active: #4f46e5;
+}
+
+/* SIDEBAR */
+
+.octo-ui .sb-sidenav-dark {
+    background: linear-gradient(
+        180deg, #101827 0%, #111c30 100%
+    );
+    color: var(--octo-nav-text);
+    border-right: 1px solid rgba(255,255,255,.06);
+}
+
+.octo-ui .sb-sidenav-menu {
+    padding: 10px 0;
+    scrollbar-width: thin;
+    scrollbar-color: #334155 transparent;
+}
+
+.octo-ui .sb-sidenav-menu::-webkit-scrollbar {
+    width: 4px;
+}
+
+.octo-ui .sb-sidenav-menu::-webkit-scrollbar-thumb {
+    background: #334155;
+    border-radius: 10px;
+}
+
+/* SECTION HEADINGS */
+
+.octo-ui .sb-sidenav-dark .sb-sidenav-menu-heading {
+    padding: 20px 18px 8px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: #94a3b8;
+}
+
+/* NAVIGATION ITEMS */
+
+.octo-ui .sb-sidenav-dark .nav-link {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 40px;
+    margin: 2px 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1.45;
+    color: #cbd5e1;
+    transition:
+        background-color .18s ease,
+        color .18s ease,
+        box-shadow .18s ease;
+}
+
+.octo-ui .sb-sidenav-dark .nav-link:hover {
+    background-color: rgba(255,255,255,.07);
+    color: #ffffff;
+}
+
+.octo-ui .sb-sidenav-dark .nav-link.active {
+    background: linear-gradient(
+        135deg, #4f46e5, #4338ca
+    );
+    color: #ffffff;
+    font-weight: 600;
+    box-shadow: 0 4px 12px rgba(79,70,229,.22);
+}
+
+.octo-ui .sb-sidenav-dark .nav-link:focus-visible {
+    outline: 2px solid #a5b4fc;
+    outline-offset: 2px;
+}
+
+/* ICONS */
+
+.octo-ui .sb-sidenav-dark .sb-nav-link-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 19px;
+    width: 19px;
+    margin-right: 0;
+    color: #94a3b8;
+    font-size: 14px;
+}
+
+.octo-ui .sb-sidenav-dark .nav-link:hover .sb-nav-link-icon,
+.octo-ui .sb-sidenav-dark .nav-link.active .sb-nav-link-icon {
+    color: #ffffff;
+}
+
+.octo-ui .sb-sidenav-collapse-arrow {
+    margin-left: auto;
+    font-size: 11px;
+    color: #94a3b8;
+    transition: transform .2s ease;
+}
+
+/* NESTED MENUS */
+
+.octo-ui .sb-sidenav-menu-nested {
+    margin: 4px 12px 8px 26px !important;
+    padding-left: 7px;
+    border-left: 1px solid #334155;
+}
+
+.octo-ui .sb-sidenav-menu-nested .nav-link {
+    min-height: 34px;
+    margin: 2px 0;
+    padding: 8px 12px;
+    font-size: 12px;
+}
+
+/* USER FOOTER */
+
+.octo-ui .sb-sidenav-footer {
+    padding: 15px 18px;
+    background: #0c1422;
+    border-top: 1px solid rgba(255,255,255,.07);
+    color: #e2e8f0;
+    font-size: 13px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.octo-ui .sb-sidenav-footer .small {
+    margin-bottom: 4px;
+    color: #94a3b8;
+    font-size: 10px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: .7px;
+}
+
+/* TOP NAVIGATION */
+
+.octo-ui .sb-topnav {
+    background: #101827 !important;
+    border-bottom: 1px solid rgba(255,255,255,.08);
+    box-shadow: 0 3px 15px rgba(15,23,42,.12);
+}
+
+.octo-ui .sb-topnav .navbar-brand {
+    gap: 9px;
+    color: #ffffff;
+    font-size: 21px;
+    font-weight: 700;
+    letter-spacing: .5px;
+}
+
+.octo-ui .sb-topnav .navbar-brand img {
+    height: 34px !important;
+    object-fit: contain;
+}
+
+/* SIDEBAR TOGGLE */
+
+.octo-ui #sidebarToggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    padding: 0;
+    border: 1px solid rgba(255,255,255,.10);
+    border-radius: 8px;
+    background: rgba(255,255,255,.05);
+    color: #cbd5e1;
+    text-decoration: none;
+}
+
+.octo-ui #sidebarToggle:hover {
+    background: rgba(255,255,255,.12);
+    color: #ffffff;
+}
+
+/* NAVBAR SEARCH */
+
+.octo-ui .sb-topnav .input-group {
+    border: 1px solid rgba(255,255,255,.09);
+    border-radius: 8px;
+    overflow: hidden;
+    background: #1b2638;
+}
+
+.octo-ui .sb-topnav .form-control {
+    min-height: 36px;
+    background: transparent;
+    border: 0;
+    color: #ffffff;
+    font-size: 13px;
+    box-shadow: none;
+}
+
+.octo-ui .sb-topnav .form-control::placeholder {
+    color: #94a3b8;
+}
+
+.octo-ui .sb-topnav .input-group .btn {
+    border: 0;
+    background: transparent;
+    color: #94a3b8;
+}
+
+/* USER DROPDOWN */
+
+.octo-ui .sb-topnav .navbar-nav {
+    margin-right: 12px;
+}
+
+.octo-ui .sb-topnav .navbar-nav .nav-link {
+    color: #cbd5e1;
+}
+
+.octo-ui .sb-topnav .dropdown-menu {
+    min-width: 190px;
+    margin-top: 10px;
+    padding: 7px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    box-shadow: 0 12px 35px rgba(15,23,42,.15);
+}
+
+.octo-ui .sb-topnav .dropdown-item {
+    padding: 9px 12px;
+    border-radius: 6px;
+    font-size: 13px;
+    color: #334155;
+}
+
+.octo-ui .sb-topnav .dropdown-item:hover {
+    background: #eef2ff;
+    color: #4338ca;
+}
+
+/* RESPONSIVE NAVIGATION */
+
+@media (max-width: 991.98px) {
+    .octo-ui .sb-sidenav-dark .nav-link {
+        min-height: 44px;
+    }
+
+    .octo-ui .sb-topnav .navbar-brand {
+        width: auto;
+        margin-right: 14px;
+        font-size: 18px;
+    }
+
+    .octo-ui .sb-topnav .navbar-brand img {
+        height: 30px !important;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .octo-ui .sb-topnav .navbar-brand {
+        gap: 6px;
+        margin-right: 8px;
+    }
+
+    .octo-ui #sidebarToggle {
+        margin-right: 8px !important;
+    }
+
+    .octo-ui .sb-topnav .navbar-nav {
+        margin-right: 6px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .octo-ui .sb-sidenav .nav-link,
+    .octo-ui .sb-sidenav-collapse-arrow {
+        transition: none;
+    }
+}
+
+/* END OCTO MODERN NAVIGATION V4 */
+
+/* OCTO COMPACT NAVIGATION V5 */
+
+.octo-ui .sb-sidenav-dark {
+    background: #101827;
+}
+
+.octo-ui .sb-sidenav-menu {
+    padding: 5px 0 !important;
+    overflow-y: auto;
+}
+
+.octo-ui .sb-sidenav-dark .sb-sidenav-menu-heading {
+    padding: 14px 16px 5px !important;
+    font-size: 10px;
+    letter-spacing: .7px;
+    color: #94a3b8 !important;
+}
+
+.octo-ui .sb-sidenav-dark .nav-link {
+    min-height: 34px !important;
+    padding: 7px 10px !important;
+    margin: 1px 9px !important;
+    gap: 8px;
+    font-size: 12px;
+    line-height: 1.5;
+    border-radius: 7px;
+    color: #dbe3ef;
+}
+
+.octo-ui .sb-sidenav-dark .nav-link.active {
+    background: #4f46e5 !important;
+    color: #fff !important;
+    box-shadow: none;
+}
+
+.octo-ui .sb-sidenav-dark .nav-link .sb-nav-link-icon {
+    color: #a5b4c8 !important;
+    font-size: 13px;
+    width: 18px;
+    flex: 0 0 18px;
+}
+
+.octo-ui .sb-sidenav-dark .nav-link.active .sb-nav-link-icon {
+    color: #fff !important;
+}
+
+.octo-ui .sb-sidenav-dark .nav-link:hover {
+    background: #243147;
+    color: #fff;
+}
+
+.octo-ui .sb-sidenav-footer {
+    background: #101827;
+    padding: 10px !important;
+}
+
+.octo-user-card {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 10px;
+    border-radius: 9px;
+    background: #1b2638;
+    border: 1px solid #293548;
+}
+
+.octo-user-avatar {
+    width: 32px;
+    height: 32px;
+    flex: 0 0 32px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: #334155;
+    color: white;
+}
+
+.octo-user-details {
+    min-width: 0;
+    flex: 1;
+}
+
+.octo-user-name {
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: #f1f5f9;
+}
+
+.octo-user-role {
+    font-size: 10px;
+    font-weight: 400;
+    color: #94a3b8;
+}
+
+.octo-ui .sb-sidenav-menu-nested .nav-link {
+    min-height: 30px !important;
+    margin: 1px 0 !important;
+    padding: 5px 9px !important;
+}
+
+@media (max-width: 991.98px) {
+    .octo-ui .sb-sidenav-dark .nav-link {
+        min-height: 40px !important;
+    }
+}
+
+/* END OCTO COMPACT NAVIGATION V5 */
+
+/* OCTO LIGHT NAVIGATION V6 */
+
+.octo-ui .sb-sidenav-dark {
+    background: #ffffff !important;
+    color: #334155;
+    border-right: 1px solid #e2e8f0;
+}
+
+.octo-ui .sb-sidenav-menu {
+    background: #ffffff;
+    padding: 5px 0 !important;
+    scrollbar-color: #cbd5e1 transparent;
+}
+
+.octo-ui .sb-sidenav-menu::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+}
+
+.octo-ui .sb-sidenav-dark .sb-sidenav-menu-heading {
+    color: #8492a6 !important;
+    padding: 14px 16px 5px !important;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .65px;
+}
+
+.octo-ui .sb-sidenav-dark .nav-link {
+    color: #334155 !important;
+    background: transparent;
+    font-size: 12.5px;
+    font-weight: 500;
+    min-height: 34px;
+    border-radius: 7px;
+}
+
+.octo-ui .sb-sidenav-dark .nav-link .sb-nav-link-icon {
+    color: #64748b !important;
+}
+
+.octo-ui .sb-sidenav-dark .nav-link:hover {
+    background: #f1f5f9 !important;
+    color: #172033 !important;
+}
+
+.octo-ui .sb-sidenav-dark .nav-link.active {
+    background: #eef2ff !important;
+    color: #4338ca !important;
+    font-weight: 650;
+    box-shadow: none;
+}
+
+.octo-ui .sb-sidenav-dark .nav-link.active .sb-nav-link-icon {
+    color: #4f46e5 !important;
+}
+
+.octo-ui .sb-sidenav-collapse-arrow {
+    color: #94a3b8 !important;
+}
+
+.octo-ui .sb-sidenav-menu-nested {
+    border-left-color: #e2e8f0;
+}
+
+.octo-ui .sb-sidenav-footer {
+    background: #ffffff !important;
+    border-top: 1px solid #e2e8f0;
+    color: #334155;
+}
+
+.octo-ui .sb-sidenav-footer .small {
+    color: #64748b;
+}
+
+.octo-ui .octo-user-card {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+}
+
+.octo-ui .octo-user-avatar {
+    background: #e0e7ff;
+    color: #4f46e5;
+}
+
+.octo-ui .octo-user-name {
+    color: #172033;
+}
+
+.octo-ui .octo-user-role {
+    color: #64748b;
+}
+
+/* LIGHT TOP NAVIGATION */
+
+.octo-ui .sb-topnav {
+    background: #ffffff !important;
+    border-bottom: 1px solid #e2e8f0;
+    box-shadow: 0 2px 8px rgba(15,23,42,.035);
+}
+
+.octo-ui .sb-topnav .navbar-brand {
+    color: #172033 !important;
+    font-weight: 750;
+}
+
+.octo-ui #sidebarToggle {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    color: #475569;
+}
+
+.octo-ui #sidebarToggle:hover {
+    background: #eef2ff;
+    color: #4f46e5;
+}
+
+.octo-ui .sb-topnav .input-group {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+}
+
+.octo-ui .sb-topnav .form-control {
+    color: #334155;
+    background: transparent;
+}
+
+.octo-ui .sb-topnav .form-control::placeholder {
+    color: #94a3b8;
+}
+
+.octo-ui .sb-topnav .input-group .btn {
+    color: #64748b;
+}
+
+.octo-ui .sb-topnav .navbar-nav .nav-link {
+    color: #475569 !important;
+}
+
+.octo-ui .sb-topnav .navbar-nav .nav-link:hover {
+    color: #4f46e5 !important;
+}
+
+.octo-ui .sb-sidenav-dark .nav-link:focus-visible {
+    outline-color: #6366f1;
+}
+
+/* END OCTO LIGHT NAVIGATION V6 */
+
+/* OCTO FIGTREE TYPOGRAPHY */
+
+:root {
+    --bs-font-sans-serif: 'Figtree', sans-serif;
+    --bs-body-font-family: 'Figtree', sans-serif;
+}
+
+body.octo-ui,
+.octo-ui .navbar,
+.octo-ui .sb-sidenav,
+.octo-ui .card,
+.octo-ui .table,
+.octo-ui .btn,
+.octo-ui .form-control,
+.octo-ui .form-select,
+.octo-ui .dropdown-menu,
+.octo-ui .dropdown-item,
+.octo-ui input,
+.octo-ui select,
+.octo-ui textarea,
+.octo-ui button {
+    font-family: 'Figtree', sans-serif !important;
+}
+
+body.octo-ui {
+    font-weight: 400;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+.octo-ui .sb-sidenav .nav-link {
+    font-weight: 500;
+}
+
+.octo-ui .sb-sidenav .nav-link.active {
+    font-weight: 600;
+}
+
+.octo-ui .btn {
+    font-weight: 600;
+}
+
+.octo-ui h1,
+.octo-ui h2,
+.octo-ui h3,
+.octo-ui h4,
+.octo-ui h5,
+.octo-ui h6 {
+    font-weight: 700;
+}
+
+.octo-ui table tbody td {
+    font-weight: 400;
+}
+
+.octo-ui table thead th {
+    font-weight: 600;
+}
+
+/* END OCTO FIGTREE TYPOGRAPHY */
