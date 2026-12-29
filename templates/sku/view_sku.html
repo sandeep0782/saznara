@@ -1,5 +1,7 @@
 
 {% extends 'base/main.html' %}
+{% load sku_thumbnails %}
+
 {% block content %}
 
 <style>
@@ -744,6 +746,21 @@
 
 </style>
 
+<style id="sku-image-performance">
+.sku-page .sku-image {
+    background-color: #f1f5f9;
+    object-fit: cover;
+    border-radius: 5px;
+    flex-shrink: 0;
+    transition: box-shadow 0.15s ease;
+}
+
+.sku-page .sku-image-gallery {
+    min-height: 48px;
+    align-items: center;
+}
+</style>
+
 <div class="container-fluid sku-page px-3 py-2">
 
 
@@ -1148,11 +1165,15 @@
 
                                     {% if image_url %}
                                         <img
-                                            src="{{ image_url }}"
+                                            src="{{ image_url|sku_thumbnail }}"
+                                            data-original-src="{{ image_url }}"
                                             alt="Image {{ forloop.counter }}"
                                             class="sku-image" role="button" tabindex="0"
                                             loading="lazy"
-                                            onclick="openModal(this.src, '{{ i.sku|escapejs }}')"
+                                            decoding="async"
+                                            width="32"
+                                            height="42"
+                                            onclick="openModal(this.dataset.originalSrc, '{{ i.sku|escapejs }}')"
                                         >
                                     {% endif %}
 
