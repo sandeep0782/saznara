@@ -4016,6 +4016,28 @@ def octo_reports(request):
         data = form.cleaned_data
 
         try:
+            from main.services.octo_raw_import import (
+                find_completed_order_report_duplicate,
+            )
+
+            existing_batch = find_completed_order_report_duplicate(
+                data["marketplace_account"],
+                data["report_file"],
+            )
+
+            if existing_batch is not None:
+                from django.contrib import messages as upload_messages
+                from django.shortcuts import redirect as upload_redirect
+
+                upload_messages.success(
+                    request,
+                    f"Report already imported successfully "
+                    f"(Batch #{existing_batch.pk}). "
+                    f"No duplicate orders were created."
+                )
+
+                return upload_redirect(request.path)
+
             batch = import_marketplace_report(
                 marketplace_account=data["marketplace_account"],
                 uploaded_file=data["report_file"],

@@ -56,6 +56,52 @@ def calculate_file_checksum(content):
     return hashlib.sha256(content).hexdigest()
 
 
+
+def find_completed_order_report_duplicate(account, uploaded_file):
+    """Find an identical completed order report within the authorized account."""
+
+    if not account.pk or not account.is_active:
+        return None
+
+    size = getattr(uploaded_file, "size", None)
+
+    if size is None or not 0 < size <= MAX_FILE_SIZE:
+        return None
+
+    candidates = MarketplaceImportBatch.objects.filter(
+        marketplace_account_id=account.pk,
+        report_type="orders",
+        status="completed",
+        file_size=size,
+    )
+
+    if not candidates.exists():
+        return None
+
+    digest = hashlib.sha256()
+    total = 0
+
+    uploaded_file.seek(0)
+
+    try:
+        for chunk in uploaded_file.chunks():
+            total += len(chunk)
+
+            if total > MAX_FILE_SIZE:
+                return None
+
+            digest.update(chunk)
+    finally:
+        uploaded_file.seek(0)
+
+    if total != size:
+        return None
+
+    return candidates.filter(
+        file_checksum=digest.hexdigest()
+    ).first()
+
+
 def serialize_cell(value):
     """Convert spreadsheet values into JSON-safe values."""
 

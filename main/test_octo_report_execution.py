@@ -354,3 +354,60 @@ class OctoReportExecutionTests(TransactionTestCase):
                 account_id=self.account.pk,
                 report_generated_at=morning-timedelta(hours=1),
             )
+
+
+    def test_completed_duplicate_upload_preflight(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from main.models import MarketplaceAccount, MarketplaceImportBatch
+        from main.services.octo_raw_import import (
+            calculate_file_checksum,
+            find_completed_order_report_duplicate,
+        )
+
+        content = b"duplicate-preflight-test"
+
+        batch = MarketplaceImportBatch.objects.create(
+            marketplace_account=self.account,
+            report_type="orders",
+            file_name="original.csv",
+            file_size=len(content),
+            file_checksum=calculate_file_checksum(content),
+            status="completed",
+        )
+
+        upload = SimpleUploadedFile("renamed.csv", content)
+
+        self.assertEqual(
+            find_completed_order_report_duplicate(self.account, upload),
+            batch,
+        )
+
+        self.assertEqual(upload.tell(), 0)
+
+        other = MarketplaceAccount.objects.create(
+            seller=self.account.seller,
+            marketplace=self.account.marketplace,
+            seller_account_id="duplicate-preflight-other",
+        )
+
+        self.assertIsNone(
+            find_completed_order_report_duplicate(other, upload)
+        )
+
+        different = SimpleUploadedFile(
+            "original.csv",
+            b"X" + content[1:],
+        )
+
+        self.assertIsNone(
+            find_completed_order_report_duplicate(
+                self.account, different
+            )
+        )
+
+        batch.status = "processing"
+        batch.save(update_fields=["status"])
+
+        self.assertIsNone(
+            find_completed_order_report_duplicate(self.account, upload)
+        )
