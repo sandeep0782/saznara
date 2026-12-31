@@ -663,6 +663,12 @@ def import_marketplace_report(
                         validate_order_report_version(
                             account_id=account_id,
                             report_generated_at=report_generated_at,
+                            meesho_filename=(
+                                filename
+                                if account.marketplace == "MEESHO"
+                                and report_version_source == "filename"
+                                else None
+                            ),
                         )
                     )
                 except ReportVersionError as exc:

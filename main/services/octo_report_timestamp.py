@@ -94,7 +94,7 @@ def detect_report_timestamp(marketplace, filename):
     return result
 
 def auto_report_version(marketplace, filename):
-    """Use the report's filename calendar date as a conservative version."""
+    """Use filename-derived ordering keys, not verified generation times."""
     import re
     from datetime import date, datetime, time
     from zoneinfo import ZoneInfo
@@ -113,7 +113,7 @@ def auto_report_version(marketplace, filename):
                 first = time(int(m[4]), int(m[5]))
                 second = time(int(m[6]), int(m[7]))
                 if start <= end <= day and first <= second:
-                    return datetime.combine(day, time.min, ZoneInfo("Asia/Kolkata"))
+                    return datetime.combine(day, second, ZoneInfo("Asia/Kolkata"))
             except ValueError:
                 pass
     elif marketplace == "MYNTRA":
@@ -147,7 +147,7 @@ def get_meesho_report_time_window(filename):
         r"(\d{4}-\d{2}-\d{2})_"
         r"(\d{1,2})_(\d{1,2})-"
         r"(\d{1,2})_(\d{1,2})_"
-        r"(\d+)(?: *\(\d+\))*\.csv"
+        r"(\d+)(?: *\(\d+\))*\.(?:csv|xlsx|xls)"
     )
 
     match = re.fullmatch(pattern, name, re.I)

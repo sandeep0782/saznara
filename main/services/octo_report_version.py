@@ -65,6 +65,8 @@ def get_latest_order_report(account_id):
 def validate_order_report_version(
     account_id,
     report_generated_at,
+    *,
+    meesho_filename=None,
 ):
     """Validate an incoming report against its account history.
 
@@ -92,6 +94,52 @@ def validate_order_report_version(
         )
 
     latest = get_latest_order_report(account_id)
+
+    if meesho_filename is not None:
+        from main.services.octo_intraday_version import (
+            assess_meesho_report_version,
+        )
+
+        try:
+            assessment = assess_meesho_report_version(
+                account_id=account_id,
+                filename=meesho_filename,
+            )
+        except ValueError as exc:
+            raise ReportVersionError(str(exc)) from exc
+
+        if generated_at != assessment["window_end"]:
+            raise ReportVersionError(
+                "Report version does not match its filename time window."
+            )
+
+        decision = assessment["decision"]
+
+        if decision == "OLDER_REPORT":
+            raise ReportVersionError(
+                "Outdated Order Report. Upload a newer Meesho report."
+            )
+
+        if decision == "AMBIGUOUS_REPORT_VERSION":
+            raise ReportVersionError(
+                "Overlapping Meesho report time windows require review."
+            )
+
+        if decision not in {
+            "NO_REPORT_HISTORY",
+            "NEWER_FILENAME_WINDOW",
+        }:
+            raise ReportVersionError(
+                "Historical Meesho report versions require review."
+            )
+
+        if (
+            latest is not None
+            and assessment["window_start"] <= latest.report_generated_at
+        ):
+            raise ReportVersionError(
+                "Incoming window overlaps the latest accepted report version."
+            )
 
     if latest is None:
         return generated_at
