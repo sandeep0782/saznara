@@ -1,0 +1,85 @@
+{% extends "base/main.html" %}
+{% load tz %}
+{% block content %}
+{% timezone "Asia/Kolkata" %}
+<style>
+.octo-health{font:inherit}.octo-health h1{font-size:1.65rem;letter-spacing:-.035em}
+.octo-health .health-card{border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 2px 7px rgba(26,42,70,.04)}
+.octo-health .health-pill{font-size:.75rem;font-weight:600;white-space:normal}
+.octo-health .health-table{max-height:62vh;overflow:auto}.octo-health .health-table table{min-width:740px;font-size:.84rem}
+.octo-health th{position:sticky;top:0;background:#f8fafc;z-index:1;white-space:nowrap}
+.octo-health .health-table td,.octo-health .health-table th{padding:.65rem .8rem;vertical-align:middle}
+.octo-health .filename{overflow-wrap:anywhere;min-width:220px;max-width:360px}
+</style>
+<div class="container-fluid px-4 py-4 octo-health">
+ <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+  <div><h1 class="mb-1">Channel health{% if selected %} · {{ selected.account_name }}{% endif %}</h1>
+  <div class="small text-muted">Browser authorization, marketplace access and report transfer activity</div></div>
+  <div class="d-flex gap-2 flex-wrap">
+   {% if selected %}<a href="{% url 'octo_channel_health' %}" class="btn btn-outline-secondary btn-sm">All accounts</a>{% endif %}
+   <a href="{% url 'octo_integrations' %}" class="btn btn-outline-primary btn-sm">Manage connections</a>
+
+<a href="{% url 'octo_connection_center' %}"
+   class="btn btn-outline-secondary btn-sm">
+    Connection Center
+</a>
+<a href="{% url 'octo_reports' %}" class="btn btn-outline-primary btn-sm">Order Reports</a>
+  </div>
+ </div>
+ <div class="alert alert-light border small">Browser verification measures the connection to OCTO, not to the marketplace. Direct marketplace retrieval is not configured. Scheduled verification runs while Chrome is open and paired.</div>
+ <div class="row g-3 mb-4">
+ {% for row in rows %}
+  <div class="col-xl-6">
+   <div class="card health-card h-100">
+    <div class="card-body">
+     <div class="d-flex justify-content-between flex-wrap gap-2 mb-3">
+      <div><div class="small text-muted">{{ row.account.get_marketplace_display }}{% if is_octo_admin %} · {{ row.account.seller.company }}{% endif %}</div>
+       <h2 class="h5 mb-1">{{ row.account.account_name }}</h2><div class="small text-muted">{{ row.account.seller_account_id }}</div></div>
+      <div><span class="badge text-bg-{{ row.color }} health-pill">{{ row.state }}</span></div>
+     </div>
+     <div class="row g-3 border rounded p-3 mx-0 mb-3">
+      <div class="col-sm-6"><div class="small text-muted">Last OCTO verification (IST)</div>
+       <div class="fw-semibold">{% if row.checked %}{{ row.checked|date:"d M Y H:i:s" }}{% else %}—{% endif %}</div></div>
+      <div class="col-sm-6"><div class="small text-muted">OCTO authorization expiry (IST)</div>
+       <div class="fw-semibold">{{ row.expires|date:"d M Y H:i"|default:"—" }}</div></div>
+      <div class="col-sm-6"><div class="small text-muted">Latest report attempt (IST)</div>
+       <div class="fw-semibold">{{ row.recent_at|date:"d M Y H:i:s"|default:"—" }}</div></div>
+      <div class="col-sm-6"><div class="small text-muted">Last processed transfer (IST)</div>
+       <div class="fw-semibold">{{ row.processed_at|date:"d M Y H:i:s"|default:"—" }}</div></div>
+     </div>
+     <div class="d-flex justify-content-between gap-2 border-bottom py-2 small"><span>Marketplace connectivity</span><span class="text-muted">{{ row.marketplace_state }}</span></div>
+     <div class="d-flex justify-content-between gap-2 border-bottom py-2 small"><span>Order report transfer</span><span>{% if row.supported %}<span class="badge text-bg-{{ row.transfer_color }}">{{ row.transfer_state }}</span>{% else %}Not supported{% endif %}</span></div>
+     <div class="d-flex justify-content-between gap-2 border-bottom py-2 small"><span>Direct order retrieval</span><span class="text-muted">Not configured</span></div>
+     <div class="d-flex justify-content-between gap-2 py-2 small"><span>Returns · payouts · inventory retrieval</span><span class="text-muted">Not configured</span></div>
+     {% if not selected %}<a href="{% url 'octo_channel_health_detail' row.account.pk %}" class="btn btn-sm btn-outline-primary mt-2">View sync activity</a>{% endif %}
+    </div>
+   </div>
+  </div>
+ {% empty %}<div class="col"><div class="alert alert-light border">No marketplace accounts available.</div></div>{% endfor %}
+ </div>
+ {% if page.paginator.num_pages > 1 %}<div class="d-flex justify-content-between align-items-center mb-3">
+  <span class="small text-muted">Page {{ page.number }} of {{ page.paginator.num_pages }}</span><div class="btn-group">
+  {% if page.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="?page={{ page.previous_page_number }}">Previous</a>{% endif %}
+  {% if page.has_next %}<a class="btn btn-sm btn-outline-secondary" href="?page={{ page.next_page_number }}">Next</a>{% endif %}
+  </div></div>{% endif %}
+ {% if selected %}
+ <div class="card health-card">
+  <div class="card-header bg-white py-3"><strong>Order report transfer history</strong></div>
+  <div class="health-table">
+   <table class="table table-hover align-middle mb-0"><thead><tr><th>Time (IST)</th><th>Original report</th><th>Status</th><th>Details</th><th>Report</th></tr></thead>
+   <tbody>{% for run in history %}
+    <tr><td class="text-nowrap">{{ run.created_at|date:"d M Y H:i:s" }}</td><td class="filename">{{ run.filename|default:"—" }}</td><td>{{ run.status|title }}</td><td>{{ run.detail|default:"—" }}</td>
+    <td>{% if run.batch_id and run.batch__marketplace_account_id == selected.pk %}<a href="{% url 'octo_report_detail' run.batch_id %}">#{{ run.batch_id }}</a>{% else %}—{% endif %}</td></tr>
+   {% empty %}<tr><td colspan="5" class="text-center text-muted py-4">No report transfer attempts.</td></tr>{% endfor %}</tbody></table>
+  </div>
+  <div class="card-body d-flex justify-content-between align-items-center py-2">
+   <span class="small text-muted">Page {{ history.number }} of {{ history.paginator.num_pages }} · {{ history.paginator.count }} attempts</span><div class="btn-group">
+   {% if history.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="?run_page={{ history.previous_page_number }}">Previous</a>{% endif %}
+   {% if history.has_next %}<a class="btn btn-sm btn-outline-secondary" href="?run_page={{ history.next_page_number }}">Next</a>{% endif %}
+   </div>
+  </div>
+ </div>
+ {% endif %}
+</div>
+{% endtimezone %}
+{% endblock %}

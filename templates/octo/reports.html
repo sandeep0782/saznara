@@ -1,54 +1,24 @@
-{% extends 'base/main.html' %}
+{% extends "octo/table_workspace.html" %}
+{% load tz %}
 
-{% block content %}
-<div class="container-fluid px-4">
+{% block workspace_content %}
 
-    <div class="d-flex justify-content-between align-items-center mt-4 mb-4">
+<div class="container-fluid px-3 py-3 octo-workspace">
+
+        <div class="workspace-header d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <div>
-            <h1 class="mb-1">Marketplace Reports</h1>
-            <p class="text-muted mb-0">
-                Upload and preserve original marketplace reports
-            </p>
+            <h4 class="mb-1">Order Reports</h4>
+            <p class="text-muted mb-0">Upload and manage marketplace order reports</p>
         </div>
-
-        
-        <div class="d-flex align-items-center gap-3 flex-wrap">
-
-            <span class="badge bg-primary">
-                {% if is_octo_admin %}
-                    Admin View
-                {% else %}
-                    Seller View
-                {% endif %}
-            </span>
-
-            <button type="button"
-                    class="btn btn-primary"
-                    data-bs-toggle="modal"
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <a href="{% url 'octo_dashboard' %}" class="btn btn-outline-secondary">Dashboard</a>
+            <a href="{% url 'octo_orders' %}" class="btn btn-outline-secondary">Orders</a>
+            <a href="{% url 'octo_marketplace_accounts' %}" class="btn btn-outline-secondary">Accounts</a>
+            <button type="button" class="btn btn-primary" data-bs-toggle="modal"
                     data-bs-target="#marketplaceReportModal">
-                <i class="fas fa-upload me-1"></i>
-                Upload Report
+                <i class="fas fa-upload me-1" aria-hidden="true"></i> Upload Order Report
             </button>
-
         </div>
-
-    </div>
-
-    <div class="d-flex gap-2 flex-wrap mb-4">
-        <a href="{% url 'octo_dashboard' %}"
-           class="btn btn-outline-primary">
-            Dashboard
-        </a>
-
-        <a href="{% url 'octo_marketplace_accounts' %}"
-           class="btn btn-outline-primary">
-            Accounts
-        </a>
-
-        <a href="{% url 'octo_reports' %}"
-           class="btn btn-primary">
-            Reports
-        </a>
     </div>
 
     {% for message in messages %}
@@ -73,11 +43,11 @@
 
                         <h5 class="modal-title fw-semibold"
                             id="marketplaceReportModalLabel">
-                            Upload Marketplace Report
+                            Upload Order Report
                         </h5>
 
                         <div class="small text-muted mt-1">
-                            Upload and preserve original marketplace reports.
+                            Upload the latest order report from your marketplace.
                         </div>
 
                     </div>
@@ -110,6 +80,14 @@
                         <div class="row g-3">
 
                             {% for field in form %}
+                            {% if field.name == 'report_type' %}
+                                <input type="hidden"
+                                       name="report_type"
+                                       value="auto">
+                                {% for error in field.errors %}
+                                <div class="text-danger small">{{ error }}</div>
+                                {% endfor %}
+                            {% else %}
 
                                 <div class="{% if field.name == 'period_start' or field.name == 'period_end' %}col-md-6{% else %}col-12{% endif %}">
 
@@ -130,6 +108,14 @@
 
                                     {{ field }}
 
+                                    {% if field.help_text %}
+                                        <div class="small text-muted mt-1">
+                                            {{ field.help_text }}
+                                        </div>
+                                    {% endif %}
+
+
+
                                     {% for error in field.errors %}
                                         <div class="text-danger small mt-1">
                                             {{ error }}
@@ -146,6 +132,7 @@
 
                                 </div>
 
+                            {% endif %}
                             {% endfor %}
 
                         </div>
@@ -164,8 +151,8 @@
                                         Automatic recognition supports
                                         Meesho, Myntra, Flipkart, Amazon
                                         and Nykaa order reports.
-                                        Select other report types manually
-                                        when required.
+                                        Only recognized, non-empty
+                                        order reports are accepted.
                                     </div>
 
                                 </div>
@@ -181,8 +168,8 @@
                                 <div class="small text-muted">
                                     The original file and its raw data
                                     will be preserved.
-                                    No business transactions will be
-                                    created during this upload.
+                                    The report version is read from its original filename.
+                                    Older or same-date reports are rejected.
                                 </div>
 
                             </div>
@@ -206,7 +193,7 @@
                             class="btn btn-primary px-4">
 
                         <i class="fas fa-upload me-1"></i>
-                        Upload &amp; Store Report
+                        Validate, Upload &amp; Process
 
                     </button>
 
@@ -267,13 +254,14 @@
 
             if (form && submitButton) {
 
+
                 form.addEventListener("submit", function () {
 
                     submitButton.disabled = true;
 
                     submitButton.innerHTML =
                         '<span class="spinner-border spinner-border-sm me-2" ' +
-                        'aria-hidden="true"></span>Uploading report...';
+                        'aria-hidden="true"></span>Validating and processing report...';
 
                 });
 
@@ -285,7 +273,7 @@
 
                         submitButton.innerHTML =
                             '<i class="fas fa-upload me-1"></i>' +
-                            'Upload &amp; Store Report';
+                            'Validate, Upload &amp; Process';
 
                     }
 
@@ -298,29 +286,20 @@
     </script>
 
 
-    <div class="card border-0 shadow-sm mb-4">
-
-        <div class="card-header bg-white py-3 d-flex justify-content-between">
-            <strong>Report Upload History</strong>
-            <span class="text-muted">
-                {{ report_count }} Reports
-            </span>
-        </div>
-
-        <div class="card-body">
-
-
+    <div class="card mb-3">
+        <div class="card-body p-3">
             <form method="get"
                   action="{% url 'octo_reports' %}"
-                  class="border rounded p-3 mb-3">
+                  class="report-history-filter workspace-filter">
 
-                <div class="row g-3">
+                <div class="row g-2 align-items-end">
 
                     {% for field in filter_form %}
+                    {% if field.name != 'report_type' %}
 
                     <div class="{% if field.name == 'q' %}col-12{% else %}col-md-4 col-xl-3{% endif %}">
 
-                        <label class="form-label small fw-bold"
+                        <label class="form-label small"
                                for="{{ field.id_for_label }}">
                             {{ field.label }}
                         </label>
@@ -335,6 +314,11 @@
 
                     </div>
 
+                    {% else %}
+                        {% for error in field.errors %}
+                        <div class="text-danger small">{{ error }}</div>
+                        {% endfor %}
+                    {% endif %}
                     {% endfor %}
 
                 </div>
@@ -360,28 +344,38 @@
                 </div>
 
             </form>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header bg-transparent">
+            <strong>Order Report History</strong>
+            <span class="small text-muted ms-2">{{ report_count }} reports</span>
+        </div>
+        <div class="card-body p-0">
+
 
             <div class="text-muted small mb-3">
                 Showing {{ report_count }}
                 of {{ total_report_count }} reports
             </div>
 
-            <div class="table-responsive">
+            <div class="workspace-scroll workspace-reports" tabindex="0" role="region" aria-label="Scrollable data table">
 
-                <table class="table table-hover align-middle">
+                <table class="table table-bordered table-hover table-sm align-middle mb-0">
 
                     <thead>
                         <tr>
                             <th>ID</th>
                             <th>Marketplace</th>
                             <th>Seller / Account</th>
-                            <th>Report Type</th>
                             <th>Original File</th>
                             <th>Sheets</th>
                             <th>Raw Rows</th>
                             <th>Storage</th>
                             <th>Processing</th>
-                            <th>Uploaded</th>
+                            <th>Report Version (IST)</th>
+                            <th>Uploaded (IST)</th>
                             <th>Action</th>
                         </tr>
                     </thead>
@@ -402,10 +396,6 @@
                                     {{ report.marketplace_account.account_name }}
                                     ({{ report.marketplace_account.seller_account_id }})
                                 </div>
-                            </td>
-
-                            <td>
-                                {{ report.get_report_type_display }}
                             </td>
 
                             <td style="min-width: 220px; overflow-wrap: anywhere;">
@@ -462,8 +452,34 @@
                                 {% endif %}
                             </td>
 
-                            <td>
-                                {{ report.created_at|date:"d M Y H:i" }}
+                            <td class="text-nowrap">
+                                {% if report.report_generated_at %}
+                                    <div class="fw-semibold">
+                                        {{ report.report_generated_at|timezone:"Asia/Kolkata"|date:"d M Y" }}
+                                    </div>
+                                    <div class="small">
+                                        {{ report.report_generated_at|timezone:"Asia/Kolkata"|date:"H:i:s" }}
+                                    </div>
+                                    <div class="small text-muted">
+                                        {{ report.get_report_version_source_display }}
+                                    </div>
+                                    {% if not report.file_metadata.report_version.verified %}
+                                        <div class="small text-muted">
+                                            Unverified
+                                        </div>
+                                    {% endif %}
+                                {% else %}
+                                    <div class="text-warning">
+                                        Unknown version
+                                    </div>
+                                    <div class="small text-muted">
+                                        Review required
+                                    </div>
+                                {% endif %}
+                            </td>
+
+                            <td class="text-nowrap">
+                                {{ report.created_at|timezone:"Asia/Kolkata"|date:"d M Y H:i" }}
                             </td>
 
                             <td>
@@ -522,7 +538,7 @@
                                     {% endif %}
                                     {% endif %}
 
-                                    {% if is_octo_admin %}
+                                    {% if is_octo_admin and report.report_type != 'orders' %}
                                     {% if report.status != 'processing' and report.status != 'pending' %}
 
                                     <form method="post"
@@ -553,7 +569,7 @@
                         <tr>
                             <td colspan="11"
                                 class="text-center text-muted py-5">
-                                No marketplace reports match the selected filters.
+                                No order reports match the selected filters.
                             </td>
                         </tr>
                         {% endfor %}
@@ -566,32 +582,7 @@
 
             {% if page_obj.has_other_pages %}
 
-                <div class="d-flex justify-content-between align-items-center">
-
-                    {% if page_obj.has_previous %}
-                        <a href="?{% if filter_query %}{{ filter_query }}&amp;{% endif %}page={{ page_obj.previous_page_number }}"
-                           class="btn btn-sm btn-outline-primary">
-                            Previous
-                        </a>
-                    {% else %}
-                        <span></span>
-                    {% endif %}
-
-                    <span class="text-muted small">
-                        Page {{ page_obj.number }}
-                        of {{ page_obj.paginator.num_pages }}
-                    </span>
-
-                    {% if page_obj.has_next %}
-                        <a href="?{% if filter_query %}{{ filter_query }}&amp;{% endif %}page={{ page_obj.next_page_number }}"
-                           class="btn btn-sm btn-outline-primary">
-                            Next
-                        </a>
-                    {% else %}
-                        <span></span>
-                    {% endif %}
-
-                </div>
+                {% include "octo/workspace_pagination.html" with row_label="reports" detail_mode=False %}
 
             {% endif %}
 

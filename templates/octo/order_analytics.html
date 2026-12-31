@@ -1,0 +1,79 @@
+<div class="row g-3 mb-3">
+    {% for row in order_rates %}
+    <div class="col-12 col-sm-4">
+        <div class="card h-100 border shadow-sm">
+            <div class="card-body p-3">
+                <div class="small text-muted">{{ row.label }} rate</div>
+                <div class="d-flex align-items-baseline justify-content-between gap-2">
+                    <strong class="fs-4">{{ row.rate|floatformat:1 }}%</strong>
+                    <div class="text-end">
+    <span class="small text-muted">{{ row.units }} units</span>
+    {% if row.value_available %}
+    <div class="small fw-semibold text-nowrap">
+        ₹{{ row.reported_value|floatformat:"2g" }}
+        {% if row.value_partial %}(Partial){% endif %}
+    </div>
+    {% endif %}
+</div>
+                </div>
+                <div class="progress mt-2" style="height:5px" role="progressbar"
+                     aria-label="{{ row.label }} rate" aria-valuenow="{{ row.rate|stringformat:'s' }}" aria-valuemin="0" aria-valuemax="100">
+                    <div class="progress-bar {% if row.label == 'Delivered' %}bg-success{% elif row.label == 'Cancelled' %}bg-danger{% else %}bg-warning{% endif %}"
+                        style="width:{{ row.rate|floatformat:'1u' }}%"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+<div class="row g-3 mb-3">
+    <div class="col-12 col-xl-7">
+        <div class="card h-100 border shadow-sm">
+            <div class="card-header bg-white py-3 d-flex flex-wrap align-items-center justify-content-between">
+                <strong>Daily orders</strong><span class="small text-muted">Latest 14 order dates</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead><tr><th>Order date</th><th class="text-end">Orders</th><th class="text-end">Units</th><th class="text-end">Delivered</th><th class="text-end">Cancelled</th><th class="text-end">RTO</th></tr></thead>
+                    <tbody>
+                    {% for row in order_daily %}
+                    <tr>
+                        <td class="text-nowrap">{{ row.day|date:"d M Y" }}</td>
+                        <td class="text-end">{{ row.orders }}</td>
+                        <td class="text-end">{{ row.units }}</td>
+                        <td class="text-end text-success">{{ row.delivered }}</td>
+                        <td class="text-end text-danger">{{ row.cancelled }}</td>
+                        <td class="text-end">{{ row.rto }}</td>
+                    </tr>
+                    {% empty %}<tr><td colspan="6" class="text-center text-muted py-3">No orders in this period.</td></tr>{% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-xl-5">
+        <div class="card h-100 border shadow-sm">
+            <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <strong>Top 10 SKUs by delivered units</strong>
+                <a class="btn btn-sm btn-outline-primary"
+                   href="?{% if request.GET %}{{ request.GET.urlencode }}&amp;{% endif %}export=unmapped_skus">
+                    <i class="fas fa-file-excel me-1" aria-hidden="true"></i> Unmapped SKUs ({{ unmapped_order_lines }} lines)
+                </a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead><tr><th>SKU / account</th><th class="text-end">Ordered</th><th class="text-end">Delivered</th></tr></thead>
+                    <tbody>
+                    {% for row in order_top_skus %}
+                    <tr>
+                        <td><div class="fw-semibold">{{ row.seller_sku }}</div><div class="small text-muted">{{ row.order__marketplace_account__marketplace }} · {{ row.order__marketplace_account__account_name }}</div></td>
+                        <td class="text-end">{{ row.units }}</td>
+                        <td class="text-end text-success">{{ row.delivered }}</td>
+                    </tr>
+                    {% empty %}<tr><td colspan="3" class="text-center text-muted py-3">No SKU data in this period.</td></tr>{% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

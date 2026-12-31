@@ -1,0 +1,693 @@
+
+{% extends "base/main.html" %}
+{% load tz %}
+
+{% block content %}
+{% timezone "Asia/Kolkata" %}
+
+<style>
+.octo-cc {
+    font-family: inherit;
+    color: #253247;
+}
+.octo-cc h1 {
+    font-size: 1.65rem;
+    font-weight: 700;
+    letter-spacing: -.035em;
+}
+.octo-cc .cc-card {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(26,42,70,.035);
+}
+.octo-cc .cc-kpi {
+    padding: 17px;
+    height: 100%;
+}
+.octo-cc .cc-value {
+    font-size: 1.65rem;
+    font-weight: 700;
+    line-height: 1.25;
+    margin-top: 5px;
+}
+.octo-cc .cc-label {
+    font-size: .76rem;
+    color: #64748b;
+    font-weight: 500;
+}
+.octo-cc .cc-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    background: #eef2ff;
+    color: #4338ca;
+    border-radius: 11px;
+    font-size: 1.1rem;
+}
+.octo-cc .cc-section {
+    padding: 18px;
+    border-bottom: 1px solid #edf0f4;
+}
+.octo-cc .cc-table {
+    font-size: .82rem;
+    margin-bottom: 0;
+}
+.octo-cc .cc-table th {
+    background: #f8fafc;
+    color: #64748b;
+    font-size: .72rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.octo-cc .cc-table td,
+.octo-cc .cc-table th {
+    padding: 11px 14px;
+    vertical-align: middle;
+}
+.octo-cc .cc-state {
+    display: inline-block;
+    background: #f1f5f9;
+    color: #475569;
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: .72rem;
+    font-weight: 600;
+}
+.octo-cc .cc-state.succeeded {
+    color: #166534;
+    background: #ecfdf3;
+}
+.octo-cc .cc-state.failed {
+    color: #b91c1c;
+    background: #fef2f2;
+}
+.octo-cc .cc-state.running,
+.octo-cc .cc-state.retry_wait {
+    color: #92400e;
+    background: #fffbeb;
+}
+.octo-cc details summary {
+    cursor: pointer;
+    font-size: .83rem;
+    font-weight: 600;
+}
+.octo-cc .cc-note {
+    font-size: .8rem;
+    color: #64748b;
+    line-height: 1.6;
+}
+</style>
+
+<div class="container-fluid px-3 px-lg-4 py-4 octo-cc">
+
+    <div class="d-flex justify-content-between
+                align-items-center flex-wrap gap-3 mb-4">
+
+        <div>
+            <h1 class="mb-1">Connection Center</h1>
+            <div class="cc-note">
+                Marketplace connections, synchronization
+                and report operations
+            </div>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+
+            {% if selected %}
+            <a href="{% url 'octo_connection_center' %}"
+               class="btn btn-sm btn-outline-secondary">
+                All accounts
+            </a>
+            {% endif %}
+
+            <a href="{% url 'octo_integrations' %}"
+               class="btn btn-sm btn-outline-primary">
+                <i class="fas fa-plug me-1"></i>
+                Browser connections
+            </a>
+
+            <a href="{% url 'octo_channel_health' %}"
+               class="btn btn-sm btn-outline-secondary">
+                Channel health
+            </a>
+
+            <a href="{% url 'octo_reports' %}"
+               class="btn btn-sm btn-primary">
+                Order Reports
+            </a>
+
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-6 col-md-4 col-xl-2">
+            <div class="cc-card cc-kpi">
+                <div class="cc-label">Marketplace accounts</div>
+                <div class="cc-value">{{ summary.accounts }}</div>
+            </div>
+        </div>
+
+        <div class="col-6 col-md-4 col-xl-2">
+            <div class="cc-card cc-kpi">
+                <div class="cc-label">Imported orders</div>
+                <div class="cc-value">{{ summary.orders }}</div>
+            </div>
+        </div>
+
+        <div class="col-6 col-md-4 col-xl-2">
+            <div class="cc-card cc-kpi">
+                <div class="cc-label">Order reports</div>
+                <div class="cc-value">{{ summary.reports }}</div>
+            </div>
+        </div>
+
+        <div class="col-6 col-md-4 col-xl-2">
+            <div class="cc-card cc-kpi">
+                <div class="cc-label">Active jobs</div>
+                <div class="cc-value text-primary">
+                    {{ summary.active_jobs }}
+                </div>
+            </div>
+        </div>
+
+        <div class="col-6 col-md-4 col-xl-2">
+            <div class="cc-card cc-kpi">
+                <div class="cc-label">Successful jobs</div>
+                <div class="cc-value text-success">
+                    {{ summary.successful_jobs }}
+                </div>
+            </div>
+        </div>
+
+        <div class="col-6 col-md-4 col-xl-2">
+            <div class="cc-card cc-kpi">
+                <div class="cc-label">Failed jobs</div>
+                <div class="cc-value text-danger">
+                    {{ summary.failed_jobs }}
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="alert alert-light border cc-note mb-4">
+        <i class="fas fa-info-circle me-1"></i>
+        Browser pairing confirms access to OCTO only.
+        Stored connection settings do not establish live
+        marketplace connectivity. Direct marketplace retrieval
+        is not currently configured.
+    </div>
+
+
+<!-- OCTO_DIRECT_SYNC_CONTROLS -->
+<div class="card border shadow-sm mb-4">
+  <div class="card-body p-3">
+
+    <div class="d-flex align-items-center
+                justify-content-between flex-wrap gap-3">
+
+      <div>
+        <h5 class="mb-1">Marketplace Direct Sync</h5>
+        <div class="text-muted small">
+          Connect your marketplace and manage synchronization
+          from OCTO.
+        </div>
+      </div>
+
+      <div class="d-flex flex-wrap gap-2">
+
+        <a href="{% url 'octo_integrations' %}"
+           class="btn btn-primary btn-sm">
+          <i class="fas fa-plug me-1"></i>
+          Manage browser connection
+        </a>
+
+        <a href="https://supplier.meesho.com/"
+           target="_blank"
+           rel="noopener noreferrer"
+           class="btn btn-outline-primary btn-sm">
+          Open Meesho
+        </a>
+
+        <a href="{% url 'octo_channel_health' %}"
+           class="btn btn-outline-secondary btn-sm">
+          Connection health
+        </a>
+
+        <button type="button"
+                class="btn btn-outline-secondary btn-sm"
+                disabled
+                title="Marketplace retrieval is not configured">
+          <i class="fas fa-sync-alt me-1"></i>
+          Sync Now
+        </button>
+
+      </div>
+    </div>
+
+    <div class="alert alert-light border mt-3 mb-0 small">
+      <strong>Marketplace authorization required.</strong>
+      Browser pairing authorizes communication with OCTO.
+      Marketplace retrieval must be configured separately
+      before automatic synchronization can begin.
+    </div>
+
+  </div>
+</div>
+<h2 class="h6 fw-bold mb-3">Marketplace connections</h2>
+
+    <div class="row g-3 mb-4">
+
+        {% for row in rows %}
+
+        <div class="col-12 col-xl-6">
+
+            <div class="cc-card h-100">
+
+                <div class="cc-section">
+
+                    <div class="d-flex align-items-center gap-3">
+
+                        <div class="cc-icon">
+                            <i class="fas fa-store"></i>
+                        </div>
+
+                        <div class="flex-grow-1">
+
+                            <div class="cc-label">
+                                {{ row.account.get_marketplace_display }}
+                            </div>
+
+                            <h3 class="h6 fw-bold mb-1">
+                                {{ row.account.account_name }}
+                            </h3>
+
+                            <div class="cc-note">
+                                {{ row.account.seller_account_id }}
+                                {% if is_octo_admin %}
+                                · {{ row.account.seller.company }}
+                                {% endif %}
+                            </div>
+
+                        </div>
+
+                        {% if row.account.is_active %}
+                        <span class="cc-state">Active account</span>
+                        {% else %}
+                        <span class="cc-state failed">Inactive</span>
+                        {% endif %}
+
+                    </div>
+                </div>
+
+                <div class="cc-section">
+
+                    <div class="row g-3">
+
+                        <div class="col-4">
+                            <div class="cc-label">Orders</div>
+                            <div class="h5 mb-0">{{ row.orders }}</div>
+                        </div>
+
+                        <div class="col-4">
+                            <div class="cc-label">Reports</div>
+                            <div class="h5 mb-0">{{ row.reports }}</div>
+                        </div>
+
+                        <div class="col-4">
+                            <div class="cc-label">Active jobs</div>
+                            <div class="h5 mb-0">
+                                {{ row.active_jobs }}
+                            </div>
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <div class="cc-section">
+
+                    <div class="cc-label mb-1">
+                        Latest report version (IST)
+                    </div>
+
+                    <div class="fw-semibold small mb-3">
+                        {{ row.latest_report.report_generated_at|date:"d M Y H:i"|default:"No report" }}
+                    </div>
+
+                    <div class="cc-label mb-1">
+                        Last successful background job (IST)
+                    </div>
+
+                    <div class="fw-semibold small mb-3">
+                        {{ row.last_success.finished_at|date:"d M Y H:i"|default:"No successful job yet" }}
+                    </div>
+
+                    <div class="cc-label">
+                        Enabled schedule configurations:
+                        {{ row.configured_schedules }}
+                    </div>
+
+                </div>
+
+                <div class="cc-section">
+
+                    <div class="fw-semibold small mb-2">
+                        Connection methods
+                    </div>
+
+                    {% for connection in row.connections %}
+
+                    <div class="d-flex justify-content-between
+                                align-items-center py-2 border-bottom small">
+
+                        <span>
+                            {{ connection.get_method_display }}
+                        </span>
+
+                        <span class="cc-state">
+                            {% if connection.is_enabled %}
+                                {{ connection.get_status_display }}
+                                · Stored setting
+                            {% else %}
+                                Disabled
+                            {% endif %}
+                        </span>
+
+                    </div>
+
+                    {% empty %}
+                    <div class="cc-note">
+                        No connection configurations.
+                    </div>
+                    {% endfor %}
+
+                    <details class="mt-3">
+
+                        <summary>Dataset capabilities</summary>
+
+                        <div class="table-responsive mt-2">
+
+                            <table class="table cc-table">
+
+                                <thead>
+                                    <tr>
+                                        <th>Dataset</th>
+                                        <th>Method</th>
+                                        <th>Configuration</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody>
+
+                                    {% for capability in row.capabilities %}
+                                    <tr>
+                                        <td>
+                                            {{ capability.get_dataset_display }}
+                                        </td>
+                                        <td>
+                                            {{ capability.connection.get_method_display }}
+                                        </td>
+                                        <td>
+                                            {% if capability.is_enabled and capability.connection.is_enabled %}
+                                            {{ capability.get_status_display }}
+                                            {% else %}
+                                            Disabled
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                    {% empty %}
+                                    <tr>
+                                        <td colspan="3">Not configured</td>
+                                    </tr>
+                                    {% endfor %}
+
+                                </tbody>
+                            </table>
+                        </div>
+                    </details>
+
+                </div>
+
+                <div class="p-3 d-flex flex-wrap gap-2">
+
+                    <a href="{% url 'octo_connection_center' %}?account={{ row.account.pk }}"
+                       class="btn btn-sm btn-outline-primary">
+                        View activity
+                    </a>
+
+                    <a href="{% url 'octo_channel_health_detail' row.account.pk %}"
+                       class="btn btn-sm btn-outline-secondary">
+                        Browser health
+                    </a>
+
+                    <a href="{% url 'octo_connection_center' %}?account={{ row.account.pk }}&amp;verify_archives=1"
+                       class="btn btn-sm btn-outline-secondary">
+                        Verify archives
+                    </a>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        {% empty %}
+
+        <div class="col-12">
+            <div class="cc-card p-4 text-center text-muted">
+                No marketplace accounts available.
+            </div>
+        </div>
+
+        {% endfor %}
+
+    </div>
+
+    {% if account_page.paginator.num_pages > 1 %}
+    <div class="d-flex justify-content-between mb-4">
+        <span class="cc-note">
+            Page {{ account_page.number }}
+            of {{ account_page.paginator.num_pages }}
+        </span>
+        <div class="btn-group">
+            {% if account_page.has_previous %}
+            <a class="btn btn-sm btn-outline-secondary"
+               href="?page={{ account_page.previous_page_number }}">
+                Previous
+            </a>
+            {% endif %}
+            {% if account_page.has_next %}
+            <a class="btn btn-sm btn-outline-secondary"
+               href="?page={{ account_page.next_page_number }}">
+                Next
+            </a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% if archive_results %}
+
+    <div class="cc-card mb-4">
+
+        <div class="cc-section">
+            <strong>Archive integrity</strong>
+            <div class="cc-note">
+                Verification of up to 10 latest order reports.
+                Archive integrity is separate from order processing.
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table cc-table">
+                <thead>
+                    <tr>
+                        <th>Report</th>
+                        <th>Integrity</th>
+                        <th>Available rows</th>
+                        <th>Processing completed</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for archive in archive_results %}
+                    <tr>
+                        <td>
+                            <a href="{% url 'octo_report_detail' archive.batch_id %}">
+                                #{{ archive.batch_id }}
+                            </a>
+                        </td>
+                        <td>
+                            {% if archive.status == "ARCHIVE_HEALTHY" %}
+                            <span class="cc-state succeeded">Healthy</span>
+                            {% else %}
+                            <span class="cc-state failed">
+                                {{ archive.status }}
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {{ archive.available_rows }}
+                            / {{ archive.expected_rows }}
+                        </td>
+                        <td>
+                            {{ archive.processing_completed|yesno:"Yes,No" }}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+
+    {% endif %}
+
+    <div class="cc-card mb-4">
+
+        <div class="cc-section">
+            <strong>Synchronization history</strong>
+            <div class="cc-note">
+                Background synchronization jobs, not historical
+                manual report imports.
+            </div>
+        </div>
+
+        <div class="table-responsive">
+
+            <table class="table cc-table">
+
+                <thead>
+                    <tr>
+                        <th>Requested (IST)</th>
+                        <th>Account</th>
+                        <th>Dataset</th>
+                        <th>Status</th>
+                        <th>Attempts</th>
+                        <th>Created</th>
+                        <th>Updated</th>
+                        <th>Skipped</th>
+                        <th>Retry due (IST)</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for job in history %}
+
+                    <tr>
+                        <td class="text-nowrap">
+                            {{ job.requested_at|date:"d M Y H:i" }}
+                        </td>
+                        <td>
+                            {{ job.capability.connection.account.account_name }}
+                        </td>
+                        <td>{{ job.capability.get_dataset_display }}</td>
+                        <td>
+                            <span class="cc-state {{ job.status }}">
+                                {{ job.get_status_display }}
+                            </span>
+                        </td>
+                        <td>{{ job.attempt }}/{{ job.max_attempts }}</td>
+                        <td>{{ job.records_created }}</td>
+                        <td>{{ job.records_updated }}</td>
+                        <td>{{ job.records_skipped }}</td>
+                        <td>
+                            {{ job.retry_at|date:"d M Y H:i"|default:"—" }}
+                        </td>
+                    </tr>
+
+                    {% empty %}
+
+                    <tr>
+                        <td colspan="9"
+                            class="text-center text-muted py-5">
+                            No background synchronization jobs yet.
+                        </td>
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+        <div class="p-3 d-flex justify-content-between">
+            <span class="cc-note">
+                {{ history.paginator.count }} jobs
+                · Page {{ history.number }}
+                of {{ history.paginator.num_pages }}
+            </span>
+
+            <div class="btn-group">
+                {% if history.has_previous %}
+                <a class="btn btn-sm btn-outline-secondary"
+                   href="?{% if selected %}account={{ selected.pk }}&amp;{% endif %}page={{ account_page.number }}&amp;job_page={{ history.previous_page_number }}">
+                    Previous
+                </a>
+                {% endif %}
+
+                {% if history.has_next %}
+                <a class="btn btn-sm btn-outline-secondary"
+                   href="?{% if selected %}account={{ selected.pk }}&amp;{% endif %}page={{ account_page.number }}&amp;job_page={{ history.next_page_number }}">
+                    Next
+                </a>
+                {% endif %}
+            </div>
+        </div>
+
+    </div>
+
+    <div class="cc-card mb-4">
+
+        <div class="cc-section">
+            <strong>Recent synchronization errors</strong>
+        </div>
+
+        <div class="table-responsive">
+
+            <table class="table cc-table">
+
+                <thead>
+                    <tr>
+                        <th>Time (IST)</th>
+                        <th>Error code</th>
+                        <th>Attempt</th>
+                        <th>Retryable</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for error in errors %}
+                    <tr>
+                        <td>{{ error.created_at|date:"d M Y H:i" }}</td>
+                        <td>{{ error.code }}</td>
+                        <td>{{ error.attempt }}</td>
+                        <td>{{ error.is_retryable|yesno:"Yes,No" }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="4"
+                            class="text-center text-muted py-4">
+                            No synchronization errors recorded.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endtimezone %}
+{% endblock %}

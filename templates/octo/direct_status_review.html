@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OCTO · Review direct status updates</title>
+<style>
+:root{font-family:Figtree,system-ui,sans-serif;background:#f5f7fa;color:#182538;font-size:15px}
+*{box-sizing:border-box}main{max-width:900px;padding:28px;margin:auto}section{background:white;border:1px solid #dce3ea;border-radius:12px;padding:25px}h1{font-size:25px;margin:0 0 12px}p{line-height:1.6;color:#435268}table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:12px;text-align:left;border-bottom:1px solid #e3e8ef}th{color:#627286;font-weight:500}.scroll{overflow:auto}.notice{padding:12px;background:#eef4fa;border-radius:8px}button{background:#235e90;color:white;border:0;border-radius:8px;padding:12px 18px;font:inherit;font-weight:650;cursor:pointer}a{color:#235e90}.error{color:#a52525}.success{color:#197245}
+</style></head>
+<body><main><section>
+{% if error %}
+<h1 class="error">Status update not applied</h1><p>{{ error }}</p>
+<p>Return to your Chrome connector and run a new Direct Order Preview.</p>
+{% elif result %}
+<h1 class="success">Status updates applied</h1>
+<p><strong>{{ result.updated_items }}</strong> existing order items updated. {{ result.audit_events }} audit events saved. No new orders or reports created.</p>
+<p>Original report content and report-version timestamps remain unchanged.</p>
+<a href="/octo/connections/">Return to marketplace connections</a>
+{% elif review %}
+<h1>Review direct status updates</h1>
+<p><strong>{{ review.account_name }}</strong> · Local OCTO</p>
+<p>Browser observation recorded at {{ review.observed_at|date:"d M Y H:i:s T" }}. Confirm only if the Meesho Shipped page is current and the listed changes are correct.</p>
+<div class="scroll"><table><thead><tr><th>Order ID</th><th>Current status</th><th>Proposed status</th><th>Existing report version</th></tr></thead><tbody>
+{% for row in review.rows %}<tr><td>{{ row.masked_id }}</td><td>Ready to Ship</td><td>Shipped</td><td>{{ row.report_version|date:"d M Y H:i T" }}</td></tr>{% endfor %}
+</tbody></table></div>
+<p class="notice">This action records a seller-confirmed browser observation, not a verified marketplace event timestamp. Only these displayed status transitions will be applied. No prices, quantities or report versions will change.</p>
+<form method="post">{% csrf_token %}<input type="hidden" name="proposal" value="{{ proposal }}"><button type="submit" name="confirm" value="yes">Confirm {{ review.rows|length }} status update{{ review.rows|length|pluralize }}</button></form>
+{% endif %}
+</section></main></body></html>

@@ -42,6 +42,7 @@ REQUIRED_VALUES = (
 STATUS_MAPPING = {
     "DELIVERED": "delivered",
     "CANCELLED": "cancelled",
+    "RTO_INITIATED": "rto_initiated",
     "RTO_COMPLETE": "rto_complete",
     "RTO_LOCKED": "rto_locked",
     "SHIPPED": "shipped",

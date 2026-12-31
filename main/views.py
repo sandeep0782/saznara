@@ -3227,8 +3227,11 @@ def octo_dashboard(request):
 
     from django.http import HttpResponseNotAllowed
 
-    from main.services.octo_combined_dashboard import (
-        get_combined_dashboard,
+    from django.db.models import Count, Sum, Q
+    from main.models import (
+        MarketplaceOrder,
+        MarketplaceOrderItem,
+        MarketplaceImportBatch,
     )
 
     if request.method not in ("GET", "HEAD"):
@@ -3331,14 +3334,110 @@ def octo_dashboard(request):
         date_from = None
         date_to = None
 
-    analytics = get_combined_dashboard(
-        accounts,
-        date_from=date_from,
-        date_to=date_to,
+    orders = MarketplaceOrder.objects.filter(
+        marketplace_account__in=accounts
     )
 
+    if date_from:
+        orders = orders.filter(order_date__date__gte=date_from)
+
+    if date_to:
+        orders = orders.filter(order_date__date__lte=date_to)
+
+    items = MarketplaceOrderItem.objects.filter(
+        order__in=orders
+    )
+
+    if request.GET.get("export") == "unmapped_skus":
+        from main.services.octo_unmapped_skus import export_unmapped_skus
+        return export_unmapped_skus(items)
+
+    total_orders = orders.count()
+
+    total_units = items.aggregate(
+        total=Sum("quantity")
+    )["total"] or 0
+
+    status_totals = {
+        row["status"]: row["units"] or 0
+        for row in items.values("status").annotate(
+            units=Sum("quantity")
+        )
+    }
+
+    status_groups = [
+        ("Pending", ["created", "confirmed"]),
+        ("Ready to Ship", ["ready_to_ship"]),
+        ("Shipped", ["shipped"]),
+        ("Delivered", ["delivered"]),
+        ("Cancelled", ["cancelled"]),
+        ("RTO", [
+            "rto_initiated",
+            "rto_complete",
+            "rto_locked",
+            "rto_ofd",
+            "rto_delivery_failed",
+        ]),
+        ("Customer Return", ["customer_return"]),
+        ("Lost", ["lost"]),
+    ]
+
+    status_cards = []
+    grouped_statuses = set()
+
+    for label, statuses in status_groups:
+        grouped_statuses.update(statuses)
+
+        status_cards.append({
+            "label": label,
+            "units": sum(
+                status_totals.get(status, 0)
+                for status in statuses
+            ),
+        })
+
+    status_cards.append({
+        "label": "Unknown / Other",
+        "units": sum(
+            units
+            for status, units in status_totals.items()
+            if status not in grouped_statuses
+        ),
+    })
+
+    marketplace_summary = list(
+        orders.values(
+            "marketplace_account__marketplace"
+        ).annotate(
+            order_count=Count("id", distinct=True),
+            units=Sum("items__quantity", default=0),
+            delivered=Sum("items__quantity", filter=Q(items__status="delivered"), default=0),
+            cancelled=Sum("items__quantity", filter=Q(items__status="cancelled"), default=0),
+            rto=Sum("items__quantity", filter=Q(items__status__in=(
+                "rto_initiated", "rto_complete", "rto_locked", "rto_ofd", "rto_delivery_failed",
+            )), default=0),
+        ).order_by(
+            "-order_count"
+        )
+    )
+
+    recent_reports = (
+        MarketplaceImportBatch.objects.filter(
+            marketplace_account__in=accounts,
+            report_type=MarketplaceImportBatch.ReportType.ORDERS,
+        )
+        .select_related(
+            "marketplace_account",
+            "marketplace_account__seller",
+        )
+        .order_by("-created_at", "-pk")[:10]
+    )
+
+    from main.services.octo_order_analytics import order_dashboard_analytics
+
     context = {
-        **analytics,
+        "unmapped_order_lines": items.filter(internal_sku__isnull=True).count(),
+        **order_dashboard_analytics(items, total_units, status_cards),
         "is_octo_admin": is_admin,
         "account_options": account_options,
         "marketplace_options": marketplace_options,
@@ -3349,25 +3448,16 @@ def octo_dashboard(request):
         "date_from": date_from_text,
         "date_to": date_to_text,
         "filter_error": filter_error,
-        "financial_metrics": [
-            "Net Sales",
-            "Payment Received",
-            "Outstanding Payment",
-            "Marketplace Charges",
-            "Return Recovery",
-            "Net Profit",
-        ],
-        "warehouse_metrics": [
-            "Physically Received",
-            "Resaleable Units",
-            "Damaged Units",
-            "Missing Returns",
-        ],
+        "total_orders": total_orders,
+        "total_units": total_units,
+        "status_cards": status_cards,
+        "marketplace_summary": marketplace_summary,
+        "recent_reports": recent_reports,
     }
 
     return render(
         request,
-        "octo/combined_dashboard.html",
+        "octo/order_dashboard.html",
         context,
     )
 
@@ -3607,6 +3697,9 @@ def octo_account_action(request, account_id):
 
 
 def octo_report_account_scope(user):
+    if not user.is_authenticated or not user.is_active:
+        raise PermissionDenied
+
     is_admin = user.is_superuser or user.groups.filter(name="Admin").exists()
 
     accounts = MarketplaceAccount.objects.select_related(
@@ -3649,6 +3742,11 @@ def octo_reports(request):
         OrderProcessingError,
         preview_order_processing,
         process_order_reports,
+    )
+    from main.services.octo_report_version import (
+        ReportVersionError,
+        normalize_report_timestamp,
+        REPORT_TIMEZONE,
     )
     from main.services.octo_raw_import import (
         MAX_FILE_SIZE,
@@ -3746,12 +3844,26 @@ def octo_reports(request):
             )
 
         else:
-            messages.success(
-                request,
-                f"Report #{batch.pk} processed successfully. "
-                f"{result.get('created_orders', 0)} new orders, "
-                f"{result.get('created_items', 0)} new order lines.",
-            )
+            if result.get("already_processed_reports", 0):
+                messages.info(
+                    request,
+                    f"Report #{batch.pk} was already processed. "
+                    "No duplicate records were created.",
+                )
+            else:
+                messages.success(
+                    request,
+                    f"Report #{batch.pk} processed successfully. "
+                    f"Orders: "
+                    f"{result.get('created_orders', 0)} new, "
+                    f"{result.get('updated_orders', 0)} updated. "
+                    f"Order items: "
+                    f"{result.get('created_items', 0)} new, "
+                    f"{result.get('updated_items', 0)} updated, "
+                    f"{result.get('unchanged_items', 0)} unchanged. "
+                    f"{result.get('created_observations', 0)} "
+                    "historical observations recorded.",
+                )
 
     # Manual processing / retry of an existing report.
     if request.method == "POST" and request.POST.get("action") == "process_report":
@@ -3775,6 +3887,7 @@ def octo_reports(request):
             MarketplaceImportBatch.objects.select_related("marketplace_account"),
             pk=int(batch_id),
             marketplace_account__in=accounts,
+            report_type="orders",
         )
 
         process_stored_report(batch)
@@ -3789,12 +3902,13 @@ def octo_reports(request):
 
         report_type = forms.ChoiceField(
             choices=[
-                ("auto", "Auto-detect order report"),
-                *MarketplaceImportBatch.ReportType.choices,
+                ("auto", "Auto-detect Order Report"),
+                ("orders", "Order Report"),
             ],
             initial="auto",
             widget=forms.Select(attrs={"class": "form-select"}),
         )
+
 
         period_start = forms.DateField(
             required=False,
@@ -3819,7 +3933,7 @@ def octo_reports(request):
         )
 
         report_file = forms.FileField(
-            label="Marketplace Report",
+            label="Order Report File",
             widget=forms.ClearableFileInput(
                 attrs={
                     "class": "form-control",
@@ -3843,14 +3957,10 @@ def octo_reports(request):
             )
 
             self.fields["report_type"].choices = [
-                ("auto", "Auto-detect order report")
-            ] + [
-                (
-                    value,
-                    "Other / Combined Report" if value == "other" else label,
-                )
-                for value, label in MarketplaceImportBatch.ReportType.choices
+                ("auto", "Auto-detect Order Report"),
+                ("orders", "Order Report"),
             ]
+
 
         def clean_report_file(self):
             uploaded_file = self.cleaned_data["report_file"]
@@ -3862,6 +3972,24 @@ def octo_reports(request):
 
         def clean(self):
             cleaned = super().clean()
+
+            account = cleaned.get("marketplace_account")
+            report_file = cleaned.get("report_file")
+            if account and report_file:
+                from main.services.octo_report_timestamp import auto_report_version
+                try:
+                    cleaned["report_generated_at"] = normalize_report_timestamp(
+                        auto_report_version(account.marketplace, report_file.name)
+                    )
+                    import re
+                    from datetime import date
+                    dates = re.findall(r"\d{4}-\d{2}-\d{2}", report_file.name)
+                    period = dates[:2] if account.marketplace == "MEESHO" else dates[-2:]
+                    for key, value in zip(("period_start", "period_end"), period):
+                        if not cleaned.get(key):
+                            cleaned[key] = date.fromisoformat(value)
+                except (ValueError, ReportVersionError) as exc:
+                    self.add_error("report_file", str(exc))
 
             start = cleaned.get("period_start")
             end = cleaned.get("period_end")
@@ -3879,7 +4007,12 @@ def octo_reports(request):
         request.FILES if request.method == "POST" else None,
     )
 
-    if request.method == "POST" and form.is_valid():
+    with timezone.override(REPORT_TIMEZONE):
+        upload_is_valid = (
+            request.method == "POST" and form.is_valid()
+        )
+
+    if upload_is_valid:
         data = form.cleaned_data
 
         try:
@@ -3890,6 +4023,10 @@ def octo_reports(request):
                 report_type=data["report_type"],
                 period_start=data["period_start"],
                 period_end=data["period_end"],
+                orders_only=True,
+                report_generated_at=data["report_generated_at"],
+                report_version_source="filename",
+                enforce_report_version=True,
             )
 
         except DuplicateReportError:
@@ -3915,6 +4052,8 @@ def octo_reports(request):
                 request,
                 f"Report stored successfully. "
                 f"Report type: {batch.get_report_type_display()}. "
+                f"Generation time: "
+                f"{timezone.localtime(batch.report_generated_at, REPORT_TIMEZONE):%d %b %Y %H:%M:%S} IST. "
                 f"{batch.sheet_count} sheet(s), "
                 f"{batch.total_rows} raw rows preserved.",
             )
@@ -3951,7 +4090,10 @@ def octo_reports(request):
     ).order_by("-created_at", "-pk")
 
     reports = (
-        MarketplaceImportBatch.objects.filter(marketplace_account__in=accounts)
+        MarketplaceImportBatch.objects.filter(
+            marketplace_account__in=accounts,
+            report_type="orders",
+        )
         .select_related(
             "marketplace_account",
             "marketplace_account__seller",
@@ -4015,8 +4157,8 @@ def octo_reports(request):
         report_type = forms.ChoiceField(
             required=False,
             choices=[
-                ("", "All Report Types"),
-                *MarketplaceImportBatch.ReportType.choices,
+                ("", "All Order Reports"),
+                ("orders", "Order Report"),
             ],
             widget=forms.Select(
                 attrs={
@@ -4334,8 +4476,8 @@ def octo_orders(request, reconciliation=False):
     if not reconciliation:
         from django.http import HttpResponseNotAllowed
 
-        from main.services.octo_orders import (
-            get_combined_orders,
+        from main.services.octo_order_list import (
+            get_order_list,
         )
 
         if request.method not in ("GET", "HEAD"):
@@ -4343,7 +4485,7 @@ def octo_orders(request, reconciliation=False):
 
         is_admin, accounts = octo_report_account_scope(request.user)
 
-        context = get_combined_orders(
+        context = get_order_list(
             accounts,
             request.GET,
         )
@@ -4352,7 +4494,7 @@ def octo_orders(request, reconciliation=False):
 
         return render(
             request,
-            "octo/combined_orders.html",
+            "octo/order_list.html",
             context,
         )
 
@@ -4871,6 +5013,14 @@ def octo_report_delete(request, batch_id):
                 pk=batch_id,
                 marketplace_account__in=accounts,
             )
+
+            if report.report_type == "orders":
+                messages.error(
+                    request,
+                    "Order Reports are preserved for version control "
+                    "and audit history and cannot be deleted.",
+                )
+                return redirect("octo_reports")
 
             if report.status in ("pending", "processing"):
                 messages.error(

@@ -1,0 +1,365 @@
+{% extends "octo/table_workspace.html" %}
+
+{% block workspace_content %}
+
+<div class="container-fluid px-3 py-3 octo-workspace">
+
+    <div class="workspace-header d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+
+        <div>
+            <h4 class="mb-1">Marketplace Orders</h4>
+            <p class="text-muted mb-0">
+                Processed orders and marketplace-reported statuses
+            </p>
+        </div>
+
+        <div class="d-flex gap-2">
+            <a href="{% url 'octo_dashboard' %}"
+               class="btn btn-outline-secondary">
+                Dashboard
+            </a>
+
+            <a href="{% url 'octo_reports' %}"
+               class="btn btn-primary">
+                Order Reports
+            </a>
+        </div>
+
+    </div>
+
+    {% if filter_error %}
+    <div class="alert alert-danger">
+        {{ filter_error }}
+    </div>
+    {% endif %}
+
+    <div class="row g-2 mb-3">
+
+        <div class="col-md-4">
+            <div class="card h-100">
+                <div class="card-body p-3">
+                    <div class="small text-muted">Total Orders</div>
+                    <h3 class="mb-0">{{ total_orders }}</h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card h-100">
+                <div class="card-body p-3">
+                    <div class="small text-muted">Order Items</div>
+                    <h3 class="mb-0">{{ total_items }}</h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card h-100">
+                <div class="card-body p-3">
+                    <div class="small text-muted">Total Units</div>
+                    <h3 class="mb-0">{{ total_units }}</h3>
+
+                    {% if assumed_quantity_items %}
+                    <small class="text-muted">
+                        {{ assumed_quantity_items }} assumed-quantity lines
+                    </small>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-body">
+
+            <form method="get" class="row g-2 align-items-end workspace-filter">
+
+                <div class="col-xl-2 col-md-4">
+                    <label for="company" class="form-label small">
+                        Company
+                    </label>
+                    <select id="company" name="company"
+                            class="form-select form-select-sm">
+                        <option value="">All Companies</option>
+                        {% for row in company_options %}
+                        <option value="{{ row.seller_id }}"
+                            {% if selected_company == row.seller_id|stringformat:"s" %}selected{% endif %}>
+                            {{ row.seller__company|default:row.seller_id }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-xl-2 col-md-4">
+                    <label for="marketplace" class="form-label small">
+                        Marketplace
+                    </label>
+                    <select id="marketplace" name="marketplace"
+                            class="form-select form-select-sm">
+                        <option value="">All Marketplaces</option>
+                        {% for value, label in marketplace_choices %}
+                        <option value="{{ value }}"
+                            {% if selected_marketplace == value %}selected{% endif %}>
+                            {{ label }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-xl-3 col-md-4">
+                    <label for="account" class="form-label small">
+                        Seller Account
+                    </label>
+                    <select id="account" name="account"
+                            class="form-select form-select-sm">
+                        <option value="">All Accounts</option>
+                        {% for account in accounts %}
+                        <option value="{{ account.id }}"
+                            {% if selected_account == account.id|stringformat:"s" %}selected{% endif %}>
+                            {{ account.marketplace }} -
+                            {{ account.account_name|default:account.seller_account_id }}
+                            ({{ account.seller.company }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-xl-3 col-md-4">
+                    <label for="status" class="form-label small">
+                        Item Status
+                    </label>
+                    <select id="status" name="status"
+                            class="form-select form-select-sm">
+                        <option value="">All Statuses</option>
+                        {% for value, label in status_choices %}
+                        <option value="{{ value }}"
+                            {% if selected_status == value %}selected{% endif %}>
+                            {{ label }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-xl-2 col-md-4">
+                    <label for="mapping" class="form-label small">
+                        SKU Mapping
+                    </label>
+                    <select id="mapping" name="mapping"
+                            class="form-select form-select-sm">
+                        <option value="">All</option>
+                        {% for value, label in mapping_choices %}
+                        <option value="{{ value }}"
+                            {% if selected_mapping == value %}selected{% endif %}>
+                            {{ label }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-xl-4 col-md-6">
+                    <label for="q" class="form-label small">
+                        Search
+                    </label>
+                    <input id="q" type="search" name="q"
+                           value="{{ search }}" maxlength="200"
+                           placeholder="Order ID, SKU, Product, Packet ID"
+                           class="form-control form-control-sm">
+                </div>
+
+                <div class="col-xl-2 col-md-3">
+                    <label for="date_from" class="form-label small">
+                        From Date
+                    </label>
+                    <input id="date_from" type="date" name="date_from"
+                           value="{{ date_from }}"
+                           class="form-control form-control-sm">
+                </div>
+
+                <div class="col-xl-2 col-md-3">
+                    <label for="date_to" class="form-label small">
+                        To Date
+                    </label>
+                    <input id="date_to" type="date" name="date_to"
+                           value="{{ date_to }}"
+                           class="form-control form-control-sm">
+                </div>
+
+                <div class="col-xl-4 d-flex gap-2">
+                    <button class="btn btn-primary btn-sm">
+                        Apply Filters
+                    </button>
+
+                    <a href="{% url 'octo_orders' %}"
+                       class="btn btn-outline-secondary btn-sm">
+                        Reset
+                    </a>
+                </div>
+
+            </form>
+
+        </div>
+    </div>
+
+    <div class="card mb-3">
+
+        <div class="card-header bg-transparent">
+            <strong>Order Details</strong>
+            <span class="small text-muted ms-2">
+                {{ total_items }} items
+            </span>
+        </div>
+
+        <div class="workspace-scroll workspace-orders" tabindex="0" role="region" aria-label="Scrollable data table">
+
+            <table class="table table-bordered table-hover table-sm align-middle mb-0">
+
+                <thead>
+                    <tr>
+                        <th>Order Date</th>
+                        <th>Marketplace</th>
+                        <th>Company / Account</th>
+                        <th>Order Reference</th>
+                        <th>SKU</th>
+                        <th>Product</th>
+                        <th class="text-end">Qty</th>
+                        <th>Order Status</th>
+                        <th>Packet ID</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for item in page_obj %}
+
+                    <tr>
+
+                        <td class="text-nowrap">
+                            {{ item.order.order_date|date:"d M Y" }}
+                        </td>
+
+                        <td>
+                            {{ item.order.marketplace_account.get_marketplace_display }}
+                        </td>
+
+                        <td class="text-nowrap">
+                            {{ item.order.marketplace_account.seller.company }}
+                            <div class="small text-muted">
+                                {{ item.order.marketplace_account.account_name }}
+                            </div>
+                        </td>
+
+                        <td class="text-nowrap">
+                            {{ item.order.marketplace_order_id }}
+                            <div class="small text-muted">
+                                {{ item.marketplace_order_item_id }}
+                            </div>
+
+                            {% if item.marketplace_release_id %}
+                            <div class="small text-muted">
+                                Release: {{ item.marketplace_release_id }}
+                            </div>
+                            {% endif %}
+                        </td>
+
+                        <td class="text-nowrap">
+                            {{ item.seller_sku|default:"—" }}
+
+                            {% if item.internal_sku %}
+                            <div class="small text-muted">
+                                Internal: {{ item.internal_sku.sku }}
+                            </div>
+                            {% else %}
+                            <div class="small text-warning">
+                                Unmapped
+                            </div>
+                            {% endif %}
+                        </td>
+
+                        <td style="min-width:180px">
+                            {{ item.product_name|default:"—" }}
+                            {% if item.size %}
+                            <div class="small text-muted">
+                                Size: {{ item.size }}
+                            </div>
+                            {% endif %}
+                        </td>
+
+                        <td class="text-end">
+                            {{ item.quantity }}
+                            {% if item.quantity_basis == 'assumed_one_per_line' %}
+                            <div class="small text-muted">Assumed</div>
+                            {% endif %}
+                        </td>
+
+                        <td class="text-nowrap">
+
+                            {% if item.status == 'delivered' %}
+                            <span class="badge bg-success">
+                            {% elif item.status == 'cancelled' or item.status == 'lost' %}
+                            <span class="badge bg-danger">
+                            {% elif item.status == 'customer_return' %}
+                            <span class="badge bg-warning text-dark">
+                            {% elif item.status == 'shipped' %}
+                            <span class="badge bg-primary">
+                            {% else %}
+                            <span class="badge bg-secondary">
+                            {% endif %}
+
+                                {{ item.get_status_display }}
+                            </span>
+
+                            {% if item.reported_status %}
+                            <div class="small text-muted">
+                                {{ item.reported_status }}
+                            </div>
+                            {% endif %}
+
+                            {% if item.lifecycle_dates %}
+                            <details class="small mt-1">
+                                <summary>Lifecycle dates</summary>
+                                {% for key, value in item.lifecycle_dates.items %}
+                                {% if value %}
+                                <div>{{ key }}: {{ value }}</div>
+                                {% endif %}
+                                {% endfor %}
+                            </details>
+                            {% endif %}
+
+                        </td>
+
+                        <td class="text-nowrap">
+                            {{ item.order.packet_id|default:"—" }}
+                        </td>
+
+                    </tr>
+
+                    {% empty %}
+
+                    <tr>
+                        <td colspan="9"
+                            class="text-center text-muted py-5">
+                            No orders match the selected filters.
+                        </td>
+                    </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+        {% include "octo/workspace_pagination.html" with row_label="items" detail_mode=False %}
+
+    </div>
+
+    <p class="small text-muted">
+        Statuses reflect processed marketplace order reports.
+        Physical return receipt and settlement are not verified on this page.
+    </p>
+
+</div>
+
+{% endblock %}

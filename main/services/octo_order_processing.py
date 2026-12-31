@@ -20,6 +20,21 @@ from main.models import (
     MarketplaceOrderObservation,
 )
 
+from main.services.octo_order_lifecycle import (
+    aggregate_order_status,
+    validate_status_transition,
+)
+
+from main.services.octo_order_updates import (
+    OrderUpdateError,
+    update_existing_order_item,
+)
+
+from main.services.octo_report_version import (
+    get_latest_order_report,
+    format_report_timestamp,
+)
+
 from main.services.octo_sku_matching import (
     MarketplaceSKUMatcher,
 )
@@ -420,6 +435,7 @@ def preview_order_processing(batch_id):
 def process_order_reports(account_id, batch_ids, processed_by):
 
     from django.db import transaction
+    from django.db.models import F
     from main.models import (
         MarketplaceAccount,
         MarketplaceProcessingRun,
@@ -440,6 +456,12 @@ def process_order_reports(account_id, batch_ids, processed_by):
         raise OrderProcessingError("No reports selected.")
 
     with transaction.atomic():
+
+        MarketplaceAccount.objects.filter(
+            pk=account_id
+        ).update(
+            is_active=F("is_active")
+        )
 
         account = MarketplaceAccount.objects.select_for_update().get(
             pk=account_id
@@ -491,6 +513,66 @@ def process_order_reports(account_id, batch_ids, processed_by):
             raise OrderProcessingError(
                 "Invalid, incomplete or out-of-scope report."
             )
+
+        pending_batches = []
+
+        for batch in batches:
+
+            if batch.report_type != "orders":
+                raise OrderProcessingError(
+                    f"Report {batch.pk} is not an order report."
+                )
+
+            if batch.processing_runs.filter(
+                status="completed"
+            ).exists():
+                continue
+
+            pending_batches.append(batch)
+
+        if not pending_batches:
+            return {
+                "created_orders": 0,
+                "created_items": 0,
+                "updated_items": 0,
+                "processing_runs": 0,
+                "already_processed_reports": len(batches),
+            }
+
+        if MarketplaceImportBatch.objects.filter(
+            marketplace_account=account,
+            report_type="orders",
+            status="completed",
+            report_generated_at__isnull=True,
+        ).exists():
+            raise OrderProcessingError(
+                "Historical report versions require review "
+                "before processing new order reports."
+            )
+
+        latest = get_latest_order_report(account.pk)
+
+        if latest is None:
+            raise OrderProcessingError(
+                "No valid order report version is available."
+            )
+
+        for batch in pending_batches:
+
+            if batch.report_generated_at is None:
+                raise OrderProcessingError(
+                    f"Report #{batch.pk} has an unknown version."
+                )
+
+            if batch.pk != latest.pk:
+                raise OrderProcessingError(
+                    f"Report #{batch.pk} is not the latest "
+                    "accepted Order Report. "
+                    f"Latest report: #{latest.pk}, "
+                    f"{format_report_timestamp(latest.report_generated_at)}."
+                )
+
+        batches = pending_batches
 
         candidates = []
         seen = {}
@@ -644,11 +726,49 @@ def process_order_reports(account_id, batch_ids, processed_by):
         # Create permanent records and source observations.
 
         created_order_ids = set()
+        affected_order_ids = set()
+        updated_order_ids = set()
 
         for batch, raw, parsed, order, item in candidates:
 
             order_created = False
             item_created = False
+            item_updated = False
+
+            item.last_report_generated_at = (
+                batch.report_generated_at
+            )
+
+            validate_status_transition(
+                item.status,
+                item.status,
+            )
+
+            prior_observations = (
+                MarketplaceOrderObservation.objects.filter(
+                    raw_row=raw
+                )
+            )
+
+            if prior_observations.exists():
+                if (
+                    prior_observations.count() != 1
+                    or not prior_observations.filter(
+                        order_item__order__marketplace_account=account,
+                        order_item__order__marketplace_order_id=(
+                            order.marketplace_order_id
+                        ),
+                        order_item__marketplace_order_item_id=(
+                            item.marketplace_order_item_id
+                        ),
+                    ).exists()
+                ):
+                    raise OrderProcessingError(
+                        f"Conflicting observation for raw row {raw.pk}."
+                    )
+
+                results["already_processed"] += 1
+                continue
 
             existing = MarketplaceOrder.objects.filter(
                 marketplace_account=account,
@@ -662,6 +782,15 @@ def process_order_reports(account_id, batch_ids, processed_by):
                         "Existing order seller mismatch."
                     )
 
+                if (
+                    existing.order_date != order.order_date
+                    or existing.currency != order.currency
+                ):
+                    raise OrderProcessingError(
+                        "Existing order date or currency differs. "
+                        "Manual review required."
+                    )
+
                 existing_item = MarketplaceOrderItem.objects.filter(
                     order=existing,
                     marketplace_order_item_id=(
@@ -671,32 +800,21 @@ def process_order_reports(account_id, batch_ids, processed_by):
 
                 if existing_item:
 
-                    if (
-                        existing_item.raw_data != item.raw_data
-                        or existing_item.status != item.status
-                        or existing_item.quantity != item.quantity
-                        or existing_item.seller_sku != item.seller_sku
-                    ):
-                        raise OrderProcessingError(
-                            f"Existing item differs: "
-                            f"{item.marketplace_order_item_id}. "
-                            "Manual reconciliation required."
+                    try:
+                        update_result = update_existing_order_item(
+                            existing=existing_item,
+                            incoming=item,
+                            report_generated_at=batch.report_generated_at,
                         )
-
-                    if existing.status != order.status:
+                    except OrderUpdateError as exc:
                         raise OrderProcessingError(
-                            "Existing aggregate order status differs."
-                        )
+                            f"Item {item.marketplace_order_item_id}: {exc}"
+                        ) from exc
 
+                    item_updated = update_result["updated"]
                     saved_item = existing_item
 
                 else:
-
-                    if existing.pk not in created_order_ids:
-                        raise OrderProcessingError(
-                            "Adding items to historical orders "
-                            "requires reconciliation."
-                        )
 
                     item.order = existing
                     item.save(force_insert=True)
@@ -717,6 +835,15 @@ def process_order_reports(account_id, batch_ids, processed_by):
                 saved_item = item
                 order_created = True
                 item_created = True
+
+            affected_order_ids.add(saved_item.order_id)
+
+            if (
+                not order_created
+                and saved_item.order_id not in created_order_ids
+                and (item_updated or item_created)
+            ):
+                updated_order_ids.add(saved_item.order_id)
 
             observations = MarketplaceOrderObservation.objects.filter(
                 raw_row=raw
@@ -748,8 +875,18 @@ def process_order_reports(account_id, batch_ids, processed_by):
                     processed_by=processed_by,
                     started_at=timezone.now(),
                     processing_metadata={
-                        "mode": "initial_permanent_import",
-                        "report_generated_at_verified": False,
+                        "mode": "version_controlled_order_import",
+                        "report_generated_at": (
+                            batch.report_generated_at.isoformat()
+                        ),
+                        "report_version_source": (
+                            batch.report_version_source
+                        ),
+                        "report_generated_at_verified": bool(
+                            batch.file_metadata.get(
+                                "report_version", {}
+                            ).get("verified", False)
+                        ),
                     },
                 )
 
@@ -764,7 +901,7 @@ def process_order_reports(account_id, batch_ids, processed_by):
                 reported_quantity=parsed["quantity"],
                 reported_listed_price=parsed["supplier_listed_price"],
                 reported_discounted_price=parsed["supplier_discounted_price"],
-                report_generated_at=None,
+                report_generated_at=batch.report_generated_at,
             )
 
             observation.full_clean()
@@ -773,8 +910,15 @@ def process_order_reports(account_id, batch_ids, processed_by):
             if item_created:
                 run.created_rows += 1
                 results["created_items"] += 1
+
+            elif item_updated:
+                run.updated_rows += 1
+                results["updated_items"] += 1
+                results["existing_items"] += 1
+
             else:
                 run.skipped_rows += 1
+                results["unchanged_items"] += 1
                 results["existing_items"] += 1
 
             if order_created:
@@ -784,10 +928,44 @@ def process_order_reports(account_id, batch_ids, processed_by):
 
             results["created_observations"] += 1
 
+        for order_id in sorted(affected_order_ids):
+
+            saved_order = MarketplaceOrder.objects.get(
+                pk=order_id,
+                marketplace_account=account,
+            )
+
+            statuses = list(
+                MarketplaceOrderItem.objects.filter(
+                    order=saved_order
+                ).values_list("status", flat=True)
+            )
+
+            aggregate_status = aggregate_order_status(statuses)
+
+            if (
+                saved_order.status != aggregate_status
+                and order_id not in created_order_ids
+            ):
+                updated_order_ids.add(order_id)
+
+            saved_order.status = aggregate_status
+            saved_order.last_imported_at = timezone.now()
+
+            saved_order.save(update_fields=[
+                "status",
+                "last_imported_at",
+                "updated_at",
+            ])
+
+        results["updated_orders"] = len(updated_order_ids)
+
         for batch_id, run in runs.items():
 
             run.skipped_rows = (
-                run.total_rows - run.created_rows
+                run.total_rows
+                - run.created_rows
+                - run.updated_rows
             )
 
             run.status = "completed"
@@ -795,6 +973,7 @@ def process_order_reports(account_id, batch_ids, processed_by):
 
             run.save(update_fields=[
                 "created_rows",
+                "updated_rows",
                 "skipped_rows",
                 "status",
                 "completed_at",

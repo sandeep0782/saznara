@@ -23,10 +23,25 @@ from main.views import octo_warehouses
 
 from main.views import octo_return_reconciliation
 
+# Temporarily disabled OCTO modules.
+# Existing views, models and historical data are preserved.
+from django.contrib.auth.decorators import login_required
+from django.http import HttpResponseNotAllowed
+from django.shortcuts import redirect
+
+
+@login_required
+def octo_disabled_module(request, *args, **kwargs):
+    if request.method not in ("GET", "HEAD"):
+        return HttpResponseNotAllowed(["GET", "HEAD"])
+
+    return redirect("octo_dashboard")
+
+
 urlpatterns = [
     path(
         "octo/warehouses/",
-        octo_warehouses,
+        octo_disabled_module,
         name="octo_warehouses",
     ),
 
@@ -165,13 +180,13 @@ urlpatterns += [
 urlpatterns += [
     path(
         "octo/returns/",
-        octo_returns,
+        octo_disabled_module,
         name="octo_returns",
     ),
 
     path(
         "octo/return-reconciliation/",
-        octo_return_reconciliation,
+        octo_disabled_module,
         name="octo_return_reconciliation",
     ),
 
@@ -181,7 +196,7 @@ urlpatterns += [
 urlpatterns += [
     path(
         "octo/warehouse/receiving/",
-        octo_warehouse_receiving,
+        octo_disabled_module,
         name="octo_warehouse_receiving",
     ),
 ]
@@ -190,7 +205,55 @@ urlpatterns += [
 urlpatterns += [
     path(
         "octo/warehouse/receipts/<int:receipt_id>/",
-        octo_warehouse_receipt_detail,
+        octo_disabled_module,
         name="octo_warehouse_receipt_detail",
+    ),
+]
+
+from main.octo_connector import upload_order_report
+urlpatterns += [path("octo/api/v1/order-reports/", upload_order_report, name="octo_connector_upload")]
+
+from main.octo_integrations_view import octo_integrations
+urlpatterns += [path("octo/integrations/", octo_integrations, name="octo_integrations")]
+
+from main.octo_pairing import octo_connector_pair, octo_connector_identity
+urlpatterns += [path("octo/integrations/pair/", octo_connector_pair, name="octo_connector_pair"), path("octo/api/v1/connector/account/", octo_connector_identity, name="octo_connector_identity")]
+
+from main.octo_channel_health_view import octo_channel_health
+urlpatterns += [
+    path("octo/integrations/health/", octo_channel_health, name="octo_channel_health"),
+    path("octo/integrations/health/<int:account_id>/", octo_channel_health, name="octo_channel_health_detail"),
+]
+
+
+from main.octo_connection_center import octo_connection_center
+
+urlpatterns += [
+    path(
+        "octo/connections/",
+        octo_connection_center,
+        name="octo_connection_center",
+    ),
+]
+
+# OCTO local read-only browser comparison pilot.
+from django.urls import path as _octo_preview_path
+from main.octo_direct_preview import octo_direct_order_preview
+urlpatterns += [
+    _octo_preview_path(
+        "octo/api/v1/direct-order-preview/",
+        octo_direct_order_preview,
+        name="octo_direct_order_preview",
+    ),
+]
+
+# Local direct status review: separate login and CSRF-protected confirmation.
+from django.urls import path as _octo_status_review_path
+from main.octo_direct_status_review import octo_direct_status_review
+urlpatterns += [
+    _octo_status_review_path(
+        "octo/direct-status-review/",
+        octo_direct_status_review,
+        name="octo_direct_status_review",
     ),
 ]

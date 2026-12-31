@@ -1,0 +1,101 @@
+{% extends "base/main.html" %}
+{% load tz %}
+{% block content %}
+{% timezone "Asia/Kolkata" %}
+<style>
+.octo-integrations {font-family:inherit}
+.octo-integrations h1{font-size:1.65rem;letter-spacing:-.035em}
+.octo-integrations .integration-card{border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 2px 7px rgba(26,42,70,.04)}
+.octo-integrations .integration-table{max-height:62vh;overflow:auto}
+.octo-integrations .integration-table table{min-width:780px;font-size:.84rem}
+.octo-integrations th{white-space:nowrap;position:sticky;top:0;background:#f8fafc;z-index:1}
+.octo-integrations .table td,.octo-integrations .table th{padding:.75rem .8rem;vertical-align:middle}
+.octo-integrations .state{font-size:.75rem;font-weight:600;padding:.34rem .65rem;border-radius:20px;background:#eef2f7;color:#475569;white-space:nowrap;display:inline-block}
+.octo-integrations .state.connected{background:#e5f7eb;color:#166534}
+.octo-integrations .state.failed{background:#fff0f0;color:#b91c1c}
+.octo-integrations .token-field{font-family:monospace;font-size:.9rem;letter-spacing:.02em}
+.octo-integrations .action-group{display:flex;gap:.4rem;flex-wrap:wrap}
+.octo-integrations .filename{min-width:220px;max-width:410px;overflow-wrap:anywhere}
+</style>
+<div class="container-fluid px-4 py-4 octo-integrations">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div><h1 class="mb-1">Integrations</h1>
+      <div class="text-muted small">{% if is_octo_admin %}Monitor connections and report sync activity across supplier accounts{% else %}Manage your marketplace report connections{% endif %}</div>
+    </div>
+    {% if not is_octo_admin %}<a href="{% url 'octo_connector_pair' %}" class="btn btn-primary btn-sm"><i class="fas fa-plug me-1"></i> Connect browser</a>{% endif %}
+    <a href="{% url 'octo_channel_health' %}" class="btn btn-outline-primary btn-sm">Channel health</a>
+
+<a href="{% url 'octo_connection_center' %}"
+   class="btn btn-outline-secondary btn-sm">
+    Connection Center
+</a>
+<a href="{% url 'octo_reports' %}" class="btn btn-outline-primary btn-sm"><i class="fas fa-file-alt me-1"></i> Order Reports</a>
+  </div>
+  {% if issued_token %}
+  <div class="alert alert-success mb-3">
+    <strong>Token created — {{ issued_account.account_name }}</strong>
+    <div class="small mb-2">Copy this token privately into the connector. It is displayed only once, expires in 90 days and replaces the previous token. Do not share it or refresh this response.</div>
+    <input class="form-control token-field" aria-label="New integration token" value="{{ issued_token }}" readonly autocomplete="off" spellcheck="false" onclick="this.select()">
+    <a class="btn btn-sm btn-outline-success mt-2" href="{% url 'octo_integrations' %}">Done</a>
+  </div>
+  {% endif %}
+  {% if feedback %}<div class="alert {% if feedback_error %}alert-danger{% else %}alert-info{% endif %}">{{ feedback }}</div>{% endif %}
+  <div class="card integration-card mb-4">
+    <div class="card-header bg-white py-3"><strong>Marketplace connections</strong></div>
+    <div class="integration-table">
+      <table class="table table-hover align-middle mb-0">
+        <thead><tr><th>Marketplace</th>{% if is_octo_admin %}<th>Company</th>{% endif %}<th>Seller account</th><th>Connection</th><th>Expires (IST)</th><th>Report reference</th><th>Action</th></tr></thead>
+        <tbody>
+        {% for row in rows %}
+        <tr>
+          <td class="fw-semibold">{{ row.account.get_marketplace_display|default:row.account.marketplace }}</td>
+          {% if is_octo_admin %}<td>{{ row.account.seller.company|default:"—" }}</td>{% endif %}
+          <td><div class="fw-semibold">{{ row.account.account_name }}</div><div class="small text-muted">{{ row.account.seller_account_id }}</div></td>
+          <td><span class="state {% if row.live %}connected{% endif %}">{{ row.state }}</span></td>
+          <td>{% if row.integration.enabled %}{{ row.integration.expires_at|date:"d M Y H:i" }}{% else %}—{% endif %}</td>
+          <td>{{ row.reference|default:"—" }}{% if row.ambiguous %}<div class="text-warning small">Review required</div>{% endif %}</td>
+          <td>
+            {% if row.can_manage %}
+              <div class="action-group">
+              {% if row.ready %}
+              <form method="post">{% csrf_token %}
+                <input type="hidden" name="nonce" value="{{ nonce }}"><input type="hidden" name="account_id" value="{{ row.account.pk }}"><input type="hidden" name="action" value="issue">
+                <button type="submit" class="btn btn-sm btn-primary" {% if row.integration.enabled %}onclick="return confirm('Rotate this token? The previous token will stop working.');"{% endif %}>{% if row.integration.enabled %}Rotate token{% else %}Generate token{% endif %}</button>
+              </form>
+              {% elif not row.integration %}<small class="text-muted">Upload a valid order report first.</small>{% endif %}
+              {% if row.integration.enabled %}
+              <form method="post">{% csrf_token %}
+                <input type="hidden" name="nonce" value="{{ nonce }}"><input type="hidden" name="account_id" value="{{ row.account.pk }}"><input type="hidden" name="action" value="revoke">
+                <button type="submit" class="btn btn-sm btn-outline-danger" onclick="return confirm('Disconnect this report connector?');">Disconnect</button>
+              </form>
+              {% endif %}
+              </div>
+            {% elif row.account.marketplace == "MEESHO" and is_octo_admin %}<span class="small text-muted">Monitor only</span>
+            {% else %}<span class="small text-muted">—</span>{% endif %}
+          </td>
+        </tr>
+        {% empty %}<tr><td colspan="{% if is_octo_admin %}7{% else %}6{% endif %}" class="text-muted text-center py-4">No marketplace accounts available.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card integration-card">
+    <div class="card-header bg-white py-3 d-flex justify-content-between flex-wrap gap-2"><strong>Sync history</strong><span class="small text-muted">Latest 50 attempts</span></div>
+    <div class="integration-table">
+      <table class="table table-hover align-middle mb-0">
+        <thead><tr><th>Time (IST)</th><th>Account</th><th>Original report</th><th>Status</th><th>Details</th></tr></thead>
+        <tbody>{% for sync in history %}
+          <tr><td class="text-nowrap">{{ sync.created_at|date:"d M Y H:i:s" }}</td>
+            <td>{{ sync.integration.account.account_name }}<div class="small text-muted">{{ sync.integration.account.seller_account_id }}</div></td>
+            <td class="filename">{{ sync.filename|default:"—" }}</td>
+            <td><span class="state {% if sync.status == 'processed' %}connected{% elif sync.status == 'failed' or sync.status == 'rejected' %}failed{% endif %}">{{ sync.status|title }}</span></td>
+            <td>{{ sync.detail }}{% if sync.batch_id %}<div><a href="{% url 'octo_report_detail' sync.batch_id %}">Report #{{ sync.batch_id }}</a></div>{% endif %}</td>
+          </tr>
+        {% empty %}<tr><td colspan="5" class="text-muted text-center py-4">No synchronization attempts yet.</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+  </div>
+  {% if not is_octo_admin %}<p class="small text-muted mt-3 mb-0">Meesho report transfers are supported. The universal connector will be released separately. Disconnecting a token does not delete order data.</p>{% endif %}
+</div>
+{% endtimezone %}
+{% endblock %}

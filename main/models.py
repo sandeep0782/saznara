@@ -1146,6 +1146,12 @@ class MarketplaceOrderItem(models.Model):
     discount_amount = models.DecimalField(
         max_digits=14, decimal_places=2, null=True, blank=True
     )
+    last_report_generated_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        db_index=True,
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -1525,6 +1531,24 @@ class MarketplaceImportBatch(models.Model):
         max_length=64,
         blank=True,
         db_index=True,
+    )
+
+    class VersionSource(models.TextChoices):
+        UNKNOWN = "unknown", "Unknown"
+        FILENAME = "filename", "Report Filename"
+        METADATA = "metadata", "Report Metadata"
+        MANUAL = "manual", "User Declared"
+
+    report_generated_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        db_index=True,
+    )
+
+    report_version_source = models.CharField(
+        max_length=20,
+        choices=VersionSource.choices,
+        default=VersionSource.UNKNOWN,
     )
 
     period_start = models.DateField(null=True, blank=True)
@@ -2454,3 +2478,610 @@ class OctoSharedSKUAccess(models.Model):
 
     def __str__(self):
         return f"{self.seller_id} - {self.sku_id}"
+
+
+# OCTO report connector: credentials never stored in plaintext.
+class OctoReportIntegration(models.Model):
+    account = models.OneToOneField("MarketplaceAccount", on_delete=models.CASCADE, related_name="report_integration")
+    token_digest = models.CharField(max_length=64, unique=True, editable=False)
+    report_ref = models.CharField(max_length=32)
+    enabled = models.BooleanField(default=True)
+    expires_at = models.DateTimeField()
+    updated_at = models.DateTimeField(auto_now=True)
+    last_verified_at = models.DateTimeField(null=True, blank=True, editable=False)
+
+
+class OctoReportSync(models.Model):
+    integration = models.ForeignKey(OctoReportIntegration, on_delete=models.CASCADE, related_name="sync_history")
+    batch = models.ForeignKey("MarketplaceImportBatch", on_delete=models.SET_NULL, null=True, blank=True)
+    filename = models.CharField(max_length=255, blank=True)
+    status = models.CharField(max_length=24, default="received")
+    detail = models.CharField(max_length=100, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+
+# ============================================================
+# OCTO UNIVERSAL CONNECTION ENGINE
+# ============================================================
+
+
+class OctoMarketplaceConnection(models.Model):
+
+    class Method(models.TextChoices):
+        MANUAL = "manual", "Manual Report"
+        BROWSER = "browser", "Authorized Browser"
+        API = "api", "Official API"
+
+    class Status(models.TextChoices):
+        NOT_CONFIGURED = "not_configured", "Not Configured"
+        AUTH_REQUIRED = "auth_required", "Authorization Required"
+        AUTHORIZED = "authorized", "Authorized"
+        EXPIRED = "expired", "Expired"
+        REVOKED = "revoked", "Revoked"
+        ERROR = "error", "Error"
+
+    account = models.ForeignKey(
+        MarketplaceAccount,
+        on_delete=models.PROTECT,
+        related_name="octo_connections",
+    )
+
+    method = models.CharField(
+        max_length=20,
+        choices=Method.choices,
+        default=Method.MANUAL,
+    )
+
+    status = models.CharField(
+        max_length=24,
+        choices=Status.choices,
+        default=Status.NOT_CONFIGURED,
+        db_index=True,
+    )
+
+    is_enabled = models.BooleanField(default=False)
+
+    authorized_at = models.DateTimeField(
+        null=True, blank=True
+    )
+
+    expires_at = models.DateTimeField(
+        null=True, blank=True
+    )
+
+    last_verified_at = models.DateTimeField(
+        null=True, blank=True
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["account", "method"],
+                name="octo_unique_account_connection",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.account} - {self.method}"
+
+
+class OctoConnectionCapability(models.Model):
+
+    class Dataset(models.TextChoices):
+        ORDERS = "orders", "Orders"
+        ORDER_STATUS = "order_status", "Order Status"
+        RETURNS = "returns", "Returns"
+        RTO = "rto", "RTO"
+        SETTLEMENTS = "settlements", "Settlements"
+        INVENTORY = "inventory", "Inventory"
+        CATALOG = "catalog", "Catalog"
+        SHIPMENTS = "shipments", "Shipments"
+        CLAIMS = "claims", "Claims"
+
+    class Status(models.TextChoices):
+        NOT_CONFIGURED = "not_configured", "Not Configured"
+        SUPPORTED = "supported", "Supported"
+        UNSUPPORTED = "unsupported", "Unsupported"
+        BLOCKED = "blocked", "Blocked"
+
+    connection = models.ForeignKey(
+        OctoMarketplaceConnection,
+        on_delete=models.PROTECT,
+        related_name="capabilities",
+    )
+
+    dataset = models.CharField(
+        max_length=24,
+        choices=Dataset.choices,
+    )
+
+    status = models.CharField(
+        max_length=24,
+        choices=Status.choices,
+        default=Status.NOT_CONFIGURED,
+    )
+
+    is_enabled = models.BooleanField(default=False)
+
+    supports_unattended = models.BooleanField(default=False)
+
+    last_verified_at = models.DateTimeField(
+        null=True, blank=True
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name_plural = "OCTO connection capabilities"
+
+        constraints = [
+            models.UniqueConstraint(
+                fields=["connection", "dataset"],
+                name="octo_unique_connection_dataset",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.connection} - {self.dataset}"
+
+
+class OctoSyncSchedule(models.Model):
+
+    capability = models.OneToOneField(
+        OctoConnectionCapability,
+        on_delete=models.PROTECT,
+        related_name="sync_schedule",
+    )
+
+    is_enabled = models.BooleanField(
+        default=False,
+        db_index=True,
+    )
+
+    interval_seconds = models.PositiveIntegerField(
+        default=900,
+    )
+
+    max_attempts = models.PositiveSmallIntegerField(
+        default=3,
+    )
+
+    retry_delay_seconds = models.PositiveIntegerField(
+        default=300,
+    )
+
+    next_run_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        db_index=True,
+    )
+
+    last_dispatched_at = models.DateTimeField(
+        null=True, blank=True
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [
+            models.Index(
+                fields=["is_enabled", "next_run_at"],
+                name="octo_schedule_due_idx",
+            ),
+        ]
+
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(interval_seconds__gte=60),
+                name="octo_schedule_min_interval",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    max_attempts__gte=1,
+                    max_attempts__lte=10,
+                ),
+                name="octo_schedule_attempt_range",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(retry_delay_seconds__gte=60),
+                name="octo_schedule_min_retry",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.capability} - {self.interval_seconds}s"
+
+
+# ============================================================
+# OCTO PERSISTENT SYNC ENGINE
+# ============================================================
+
+import uuid as _octo_uuid
+from django.conf import settings as _octo_settings
+
+
+class OctoSyncRun(models.Model):
+
+    class Status(models.TextChoices):
+        QUEUED = "queued", "Queued"
+        RUNNING = "running", "Running"
+        SUCCEEDED = "succeeded", "Succeeded"
+        RETRY_WAIT = "retry_wait", "Retry Waiting"
+        FAILED = "failed", "Failed"
+        CANCELLED = "cancelled", "Cancelled"
+
+    class Trigger(models.TextChoices):
+        SCHEDULED = "scheduled", "Scheduled"
+        MANUAL = "manual", "Manual"
+        RETRY = "retry", "Retry"
+        BACKFILL = "backfill", "Historical Backfill"
+
+    run_id = models.UUIDField(
+        default=_octo_uuid.uuid4,
+        unique=True,
+        editable=False,
+    )
+
+    capability = models.ForeignKey(
+        OctoConnectionCapability,
+        on_delete=models.PROTECT,
+        related_name="sync_runs",
+    )
+
+    trigger = models.CharField(
+        max_length=20,
+        choices=Trigger.choices,
+        default=Trigger.MANUAL,
+    )
+
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.QUEUED,
+        db_index=True,
+    )
+
+    idempotency_key = models.CharField(
+        max_length=64,
+        unique=True,
+    )
+
+    celery_task_id = models.CharField(
+        max_length=255,
+        blank=True,
+    )
+
+    attempt = models.PositiveSmallIntegerField(default=0)
+    max_attempts = models.PositiveSmallIntegerField(default=3)
+
+    records_received = models.PositiveIntegerField(default=0)
+    records_created = models.PositiveIntegerField(default=0)
+    records_updated = models.PositiveIntegerField(default=0)
+    records_skipped = models.PositiveIntegerField(default=0)
+    records_failed = models.PositiveIntegerField(default=0)
+
+    requested_at = models.DateTimeField(auto_now_add=True)
+    started_at = models.DateTimeField(null=True, blank=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    heartbeat_at = models.DateTimeField(null=True, blank=True)
+    retry_at = models.DateTimeField(null=True, blank=True)
+
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-requested_at"]
+
+        indexes = [
+            models.Index(
+                fields=["status", "retry_at"],
+                name="octo_run_retry_idx",
+            ),
+            models.Index(
+                fields=["capability", "requested_at"],
+                name="octo_run_history_idx",
+            ),
+        ]
+
+        constraints = [
+            models.UniqueConstraint(
+                fields=["capability"],
+                condition=models.Q(
+                    status__in=[
+                        "queued",
+                        "running",
+                        "retry_wait",
+                    ]
+                ),
+                name="octo_one_active_capability_run",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    max_attempts__gte=1,
+                    max_attempts__lte=10,
+                ),
+                name="octo_run_attempt_limit",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    attempt__lte=models.F("max_attempts")
+                ),
+                name="octo_run_attempt_valid",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.run_id} - {self.status}"
+
+
+class OctoSyncCursor(models.Model):
+
+    capability = models.OneToOneField(
+        OctoConnectionCapability,
+        on_delete=models.PROTECT,
+        related_name="sync_cursor",
+    )
+
+    watermark_at = models.DateTimeField(
+        null=True, blank=True
+    )
+
+    last_success_at = models.DateTimeField(
+        null=True, blank=True
+    )
+
+    version = models.PositiveIntegerField(default=0)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return str(self.capability)
+
+
+class OctoSyncError(models.Model):
+
+    class Category(models.TextChoices):
+        AUTHORIZATION = "authorization", "Authorization"
+        NETWORK = "network", "Network"
+        RATE_LIMIT = "rate_limit", "Rate Limit"
+        VALIDATION = "validation", "Validation"
+        PROCESSING = "processing", "Processing"
+        TIMEOUT = "timeout", "Timeout"
+        UNKNOWN = "unknown", "Unknown"
+
+    run = models.ForeignKey(
+        OctoSyncRun,
+        on_delete=models.PROTECT,
+        related_name="errors",
+    )
+
+    category = models.CharField(
+        max_length=24,
+        choices=Category.choices,
+        default=Category.UNKNOWN,
+    )
+
+    code = models.CharField(max_length=100)
+
+    message = models.CharField(
+        max_length=500,
+        blank=True,
+    )
+
+    attempt = models.PositiveSmallIntegerField(default=0)
+
+    is_retryable = models.BooleanField(default=False)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.category} - {self.code}"
+
+
+class OctoAuditEvent(models.Model):
+
+    account = models.ForeignKey(
+        MarketplaceAccount,
+        on_delete=models.PROTECT,
+        related_name="octo_audit_events",
+    )
+
+    actor = models.ForeignKey(
+        _octo_settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="octo_audit_events",
+    )
+
+    event_type = models.CharField(
+        max_length=100,
+        db_index=True,
+    )
+
+    object_type = models.CharField(
+        max_length=100,
+        blank=True,
+    )
+
+    object_id = models.CharField(
+        max_length=100,
+        blank=True,
+    )
+
+    description = models.CharField(
+        max_length=500,
+        blank=True,
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+        indexes = [
+            models.Index(
+                fields=["account", "created_at"],
+                name="octo_audit_account_idx",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.account_id} - {self.event_type}"
+
+
+# ============================================================
+# OCTO ACCOUNT DATASET EXECUTION LOCK
+# ============================================================
+
+
+class OctoSyncLock(models.Model):
+
+    account = models.ForeignKey(
+        MarketplaceAccount,
+        on_delete=models.PROTECT,
+        related_name="octo_sync_locks",
+    )
+
+    dataset = models.CharField(
+        max_length=24,
+        choices=OctoConnectionCapability.Dataset.choices,
+    )
+
+    run = models.OneToOneField(
+        OctoSyncRun,
+        on_delete=models.PROTECT,
+        related_name="execution_lock",
+    )
+
+    acquired_at = models.DateTimeField(
+        auto_now_add=True
+    )
+
+    heartbeat_at = models.DateTimeField(
+        default=timezone.now
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["account", "dataset"],
+                name="octo_unique_account_dataset_lock",
+            ),
+        ]
+
+        indexes = [
+            models.Index(
+                fields=["heartbeat_at"],
+                name="octo_lock_heartbeat_idx",
+            ),
+        ]
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        super().clean()
+
+        if self.run_id:
+            capability = self.run.capability
+
+            if (
+                capability.connection.account_id
+                != self.account_id
+            ):
+                raise ValidationError({
+                    "account": "Sync run account mismatch."
+                })
+
+            from main.services.octo_sync_engine import lock_dataset
+
+            if lock_dataset(capability.dataset) != self.dataset:
+                raise ValidationError({
+                    "dataset": "Sync run dataset mismatch."
+                })
+
+    def __str__(self):
+        return f"{self.account_id} - {self.dataset}"
+
+
+
+class OctoSyncReportBinding(models.Model):
+    """
+    Persistent association between a synchronization
+    job and an explicitly selected archived report.
+    """
+
+    run = models.OneToOneField(
+        "OctoSyncRun",
+        on_delete=models.PROTECT,
+        related_name="report_binding",
+    )
+
+    import_batch = models.ForeignKey(
+        "MarketplaceImportBatch",
+        on_delete=models.PROTECT,
+        related_name="sync_report_bindings",
+    )
+
+    file_checksum = models.CharField(
+        max_length=64,
+    )
+
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+    )
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        super().clean()
+
+        if not self.run_id or not self.import_batch_id:
+            return
+
+        capability = self.run.capability
+        account = capability.connection.account
+        batch = self.import_batch
+
+        if account.pk != batch.marketplace_account_id:
+            raise ValidationError(
+                "Report and synchronization account mismatch."
+            )
+
+        if capability.dataset != "orders":
+            raise ValidationError(
+                "Report binding currently supports orders only."
+            )
+
+        if batch.report_type != "orders":
+            raise ValidationError(
+                "Unsupported report type."
+            )
+
+        if batch.status != "completed":
+            raise ValidationError(
+                "Report import is incomplete."
+            )
+
+        if (
+            not self.file_checksum
+            or self.file_checksum != batch.file_checksum
+        ):
+            raise ValidationError(
+                "Report checksum mismatch."
+            )
+
+    def __str__(self):
+        return (
+            f"Sync {self.run_id} / "
+            f"Report {self.import_batch_id}"
+        )

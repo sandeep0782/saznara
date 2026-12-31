@@ -1,27 +1,80 @@
-<footer class="py-4 bg-light mt-auto">
-    <div class="container-fluid px-4">
-        <div class="d-flex flex-column flex-md-row align-items-center justify-content-between text-center text-md-start gap-2">
 
-            <!-- Copyright -->
-            <div class="text-muted order-1">
-                Copyright &copy; Saznara 2026
+<style id="octo-footer-alignment">
+:root {
+    --octo-footer-height: 56px;
+}
+
+.octo-global-footer,
+#layoutSidenav_nav .sb-sidenav-footer {
+    min-height: var(--octo-footer-height);
+    box-sizing: border-box;
+    display: flex !important;
+    align-items: center;
+    background: #ffffff !important;
+    border-top: 1px solid #e2e8f0 !important;
+}
+
+#layoutSidenav_nav .sb-sidenav-footer {
+    padding: 0 12px !important;
+}
+
+#layoutSidenav_nav .octo-user-card {
+    width: 100%;
+    padding: 0 !important;
+    margin: 0 !important;
+    min-height: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
+}
+
+#layoutSidenav_nav .octo-user-avatar {
+    width: 34px !important;
+    height: 34px !important;
+    flex: 0 0 34px;
+}
+
+#layoutSidenav_nav .octo-user-details {
+    min-width: 0;
+}
+
+#layoutSidenav_nav .octo-user-name {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+@media (min-width: 768px) {
+    .octo-global-footer,
+    #layoutSidenav_nav .sb-sidenav-footer {
+        height: var(--octo-footer-height);
+        flex-shrink: 0;
+    }
+}
+</style>
+
+<footer class="octo-global-footer mt-auto bg-white border-top"
+        style="font-size:12px; font-family:'Figtree',sans-serif;">
+
+    <div class="container-fluid px-3 px-lg-4 py-2">
+        <div class="d-flex flex-wrap align-items-center
+                    justify-content-center justify-content-md-between
+                    gap-2 text-muted">
+
+            <div>
+                <span class="fw-semibold text-dark">OCTO</span>
+                <span class="mx-1">·</span>
+                &copy; {% now "Y" %} Saznara
             </div>
 
-            <!-- Developer -->
-            <div class="order-3 order-md-2">
-                Designed and Developed by
+            <div>
+                Developed by
                 <a href="https://www.linkedin.com/in/sandeep-kumar-182b8a23a/"
                    target="_blank"
-                   class="text-primary text-decoration-none">
+                   rel="noopener noreferrer"
+                   class="text-decoration-none fw-medium">
                     Sandeep Jangra
                 </a>
-            </div>
-
-            <!-- Links -->
-            <div class="order-2 order-md-3">
-                <a href="#">Privacy Policy</a>
-                &middot;
-                <a href="#">Terms &amp; Conditions</a>
             </div>
 
         </div>

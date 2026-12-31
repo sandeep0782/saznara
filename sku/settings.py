@@ -209,3 +209,70 @@ STORAGES["octo_private"] = {
         "directory_permissions_mode": 0o700,
     },
 }
+
+
+# ==================================================
+# OCTO CELERY CONFIGURATION
+# ==================================================
+
+import os as _octo_os
+
+CELERY_BROKER_URL = _octo_os.environ.get(
+    "CELERY_BROKER_URL",
+    "redis://127.0.0.1:6379/0",
+)
+
+CELERY_RESULT_BACKEND = _octo_os.environ.get(
+    "CELERY_RESULT_BACKEND",
+    "redis://127.0.0.1:6379/1",
+)
+
+CELERY_ACCEPT_CONTENT = ["json"]
+CELERY_TASK_SERIALIZER = "json"
+CELERY_RESULT_SERIALIZER = "json"
+
+CELERY_TIMEZONE = "Asia/Kolkata"
+CELERY_ENABLE_UTC = True
+
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+
+CELERY_TASK_TRACK_STARTED = True
+CELERY_TASK_SOFT_TIME_LIMIT = 600
+CELERY_TASK_TIME_LIMIT = 660
+
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+CELERY_RESULT_EXPIRES = 86400
+
+CELERY_TASK_DEFAULT_QUEUE = "celery"
+
+CELERY_TASK_ROUTES = {
+    "main.tasks.octo_*": {
+        "queue": "octo",
+    },
+}
+
+CELERY_BEAT_SCHEDULE = {
+    "octo-worker-health-check": {
+        "task": "main.tasks.octo_health_check",
+        "schedule": 300.0,
+        "options": {
+            "queue": "octo",
+            "expires": 240,
+        },
+    },
+}
+
+
+
+# OCTO persistent report dispatcher
+CELERY_BEAT_SCHEDULE = {
+    **globals().get("CELERY_BEAT_SCHEDULE", {}),
+    "octo-dispatch-reports": {
+        "task": "main.tasks.octo_dispatch_reports",
+        "schedule": 30.0,
+        "options": {
+            "queue": "octo",
+            "expires": 25,
+        },
+    },
+}

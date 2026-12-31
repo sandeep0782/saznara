@@ -18,6 +18,13 @@ from openpyxl import load_workbook
 
 from django.core.files.base import ContentFile
 from django.db import transaction, IntegrityError, OperationalError
+from django.db.models import F
+
+from main.services.octo_report_version import (
+    ReportVersionError,
+    normalize_report_timestamp,
+    validate_order_report_version,
+)
 from django.utils import timezone
 
 from main.models import (
@@ -367,6 +374,76 @@ def iter_report_rows(content, extension, metadata):
         )
 
 
+def validate_order_report_content(
+    marketplace, content, extension
+):
+    from main.services.octo_report_classification import (
+        classify_report,
+        ReportClassificationError,
+    )
+
+    metadata = {"sheets": []}
+    sheets = {}
+    total_rows = 0
+    total_cells = 0
+
+    for sheet_index, sheet_name, row_number, row_data in iter_report_rows(
+        content, extension, metadata
+    ):
+        total_rows += 1
+        total_cells += len(row_data)
+
+        if total_rows > MAX_ROWS:
+            raise RawImportError("Report exceeds maximum row limit.")
+
+        if len(row_data) > MAX_COLUMNS:
+            raise RawImportError("Report exceeds maximum column limit.")
+
+        if total_cells > MAX_CELLS:
+            raise RawImportError("Report exceeds maximum cell limit.")
+
+        if sheet_index not in sheets:
+            sheets[sheet_index] = {
+                "sheet_index": sheet_index,
+                "sheet_name": sheet_name,
+                "header": row_data,
+                "data_rows": 0,
+            }
+
+        elif any(
+            value is not None
+            and (
+                not isinstance(value, str)
+                or value.strip()
+            )
+            for value in row_data
+        ):
+            sheets[sheet_index]["data_rows"] += 1
+
+    try:
+        classification = classify_report(
+            marketplace,
+            "auto",
+            list(sheets.values()),
+        )
+
+    except ReportClassificationError as exc:
+        raise RawImportError(str(exc)) from exc
+
+    if classification["detected_type"] != "orders":
+        raise RawImportError(
+            "Invalid Order Report. Please upload a supported "
+            "marketplace order report."
+        )
+
+    if not classification["recognized_data_rows"]:
+        raise RawImportError(
+            "The Order Report contains no order data rows."
+        )
+
+    return classification
+
+
 def import_marketplace_report(
     marketplace_account,
     uploaded_file,
@@ -374,10 +451,16 @@ def import_marketplace_report(
     report_type="other",
     period_start=None,
     period_end=None,
+    orders_only=False,
+    report_generated_at=None,
+    report_version_source="unknown",
+    enforce_report_version=False,
 ):
     """Archive an original report and preserve its raw rows.
 
     Caller must authorize access to the marketplace account.
+    All Order Reports require version validation.
+    Automatically detected Order Reports cannot bypass this rule.
     This function does not update business transactions.
     """
 
@@ -414,6 +497,54 @@ def import_marketplace_report(
     extension = validate_report_file(filename, content)
     checksum = calculate_file_checksum(content)
 
+    if orders_only and report_type not in {"auto", "orders"}:
+        raise RawImportError("Only Order Reports are permitted.")
+
+    # Order Report version protection cannot be disabled.
+    if (
+        orders_only
+        or report_type == "orders"
+        or enforce_report_version
+    ):
+        if report_type not in {"auto", "orders"}:
+            raise RawImportError(
+                "Order Report version validation requires "
+                "an Order Report."
+            )
+
+        orders_only = True
+        enforce_report_version = True
+
+    if enforce_report_version:
+        if not orders_only:
+            raise RawImportError(
+                "Version enforcement requires Order Report validation."
+            )
+
+        if report_version_source not in {
+            "manual", "filename", "metadata"
+        }:
+            raise RawImportError(
+                "A valid report version source is required."
+            )
+
+        try:
+            report_generated_at = normalize_report_timestamp(
+                report_generated_at
+            )
+        except ReportVersionError as exc:
+            raise RawImportError(str(exc)) from exc
+
+    elif report_generated_at is not None:
+        raise RawImportError(
+            "Report timestamps require version enforcement."
+        )
+
+    elif report_version_source != "unknown":
+        raise RawImportError(
+            "A version source requires a report timestamp."
+        )
+
     account_id = marketplace_account.pk
 
     duplicate_filter = {
@@ -427,6 +558,15 @@ def import_marketplace_report(
         raise DuplicateReportError(
             "This report has already been imported."
         )
+
+    if orders_only:
+        validate_order_report_content(
+            marketplace_account.marketplace,
+            content,
+            extension,
+        )
+
+        report_type = "orders"
 
     metadata = {
         "parser_version": 1,
@@ -446,6 +586,13 @@ def import_marketplace_report(
 
     try:
         with transaction.atomic():
+            if enforce_report_version:
+                MarketplaceAccount.objects.filter(
+                    pk=account_id
+                ).update(
+                    is_active=F("is_active")
+                )
+
             account = (
                 MarketplaceAccount.objects
                 .select_for_update()
@@ -456,6 +603,24 @@ def import_marketplace_report(
                 raise RawImportError(
                     "Marketplace account is inactive."
                 )
+
+            if MarketplaceImportBatch.objects.filter(
+                **duplicate_filter
+            ).exists():
+                raise DuplicateReportError(
+                    "This report has already been imported."
+                )
+
+            if enforce_report_version:
+                try:
+                    report_generated_at = (
+                        validate_order_report_version(
+                            account_id=account_id,
+                            report_generated_at=report_generated_at,
+                        )
+                    )
+                except ReportVersionError as exc:
+                    raise RawImportError(str(exc)) from exc
 
             batch = MarketplaceImportBatch.objects.create(
                 marketplace_account=account,
@@ -470,6 +635,8 @@ def import_marketplace_report(
                 file_format=extension.lstrip("."),
                 period_start=period_start,
                 period_end=period_end,
+                report_generated_at=report_generated_at,
+                report_version_source=report_version_source,
                 status="processing",
             )
 
@@ -573,11 +740,47 @@ def import_marketplace_report(
 
                 raise RawImportError(str(exc)) from exc
 
+            if orders_only and (
+                classification["detected_type"] != "orders"
+                or not classification["recognized_data_rows"]
+            ):
+                raise RawImportError(
+                    "Only recognized, non-empty Order Reports are permitted."
+                )
+
+            # Final classification must never bypass
+            # mandatory Order Report version protection.
+            is_order_report = (
+                classification["report_type"] == "orders"
+                or classification["detected_type"] == "orders"
+            )
+
+            if is_order_report and not enforce_report_version:
+                raise RawImportError(
+                    "Order Report detected. "
+                    "A report generation timestamp and valid "
+                    "version source are required. "
+                    "Please upload using the Order Report workflow."
+                )
+
+            if is_order_report and report_generated_at is None:
+                raise RawImportError(
+                    "Order Report generation timestamp is required."
+                )
+
             batch.report_type = classification["report_type"]
 
             metadata["report_classification"] = classification
 
             metadata["total_cells"] = total_cells
+
+            if enforce_report_version:
+                metadata["report_version"] = {
+                    "generated_at": report_generated_at.isoformat(),
+                    "source": report_version_source,
+                    "verified": False,
+                    "enforced": True,
+                }
 
             batch.total_rows = total_rows
             batch.created_rows = total_rows

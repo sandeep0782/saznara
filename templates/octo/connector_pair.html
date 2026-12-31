@@ -1,0 +1,67 @@
+{% extends "base/main.html" %}
+{% block content %}
+<div class="container-fluid px-4 py-4">
+  <div class="card border shadow-sm mx-auto" style="max-width:650px;border-radius:12px">
+    <div class="card-body p-4">
+      <h1 class="h4 mb-3">Connect OCTO browser</h1>
+      {% if connected %}
+      <div class="alert alert-success">Connected to <strong>{{ selected_account.account_name }}</strong> ({{ selected_account.seller_account_id }}).</div>
+      <p>Return to the OCTO Connector tab and click <strong>Verify connection</strong>. No token needs to be copied.</p>
+      <a href="{% url 'octo_integrations' %}" class="btn btn-outline-primary">Integrations</a>
+      {% elif accounts %}
+      <p class="text-muted">Authorize only if you just clicked Connect OCTO in your own installed extension. This connection can submit order reports to the selected account.</p>
+      <form id="octoPairForm" method="post" data-extension="{{ extension_id }}">
+        {% csrf_token %}
+        <input type="hidden" name="nonce" value="{{ nonce }}">
+        <input type="hidden" name="credential_digest" id="octoCredentialDigest">
+        <label class="form-label" for="octoPairAccount">Meesho seller account</label>
+        <select class="form-select mb-3" name="account_id" id="octoPairAccount" required>
+          <option value="">Select your account</option>
+          {% for account in accounts %}<option value="{{ account.pk }}">{{ account.account_name }} ({{ account.seller_account_id }})</option>{% endfor %}
+        </select>
+        <div class="form-check mb-3"><input type="checkbox" class="form-check-input" name="confirm" value="yes" id="octoPairConfirm" required>
+          <label class="form-check-label" for="octoPairConfirm">Authorize order report uploads and replace the previous connector token for this account.</label>
+        </div>
+        <button class="btn btn-primary" type="submit" id="octoPairButton">Connect browser</button>
+        <a href="{% url 'octo_integrations' %}" class="btn btn-outline-secondary">Cancel</a>
+        <p class="small text-danger mt-3" id="octoPairError" role="status" aria-live="polite"></p>
+      </form>
+      <script>
+      (function () {
+        const form = document.getElementById("octoPairForm");
+        const btn = document.getElementById("octoPairButton");
+        const error = document.getElementById("octoPairError");
+        form.addEventListener("submit", function (event) {
+          event.preventDefault();
+          if (!form.reportValidity()) return;
+          error.textContent = "";
+          if (!window.chrome || !chrome.runtime || !chrome.runtime.sendMessage) {
+            error.textContent = "OCTO Connector not available. Start the connection from the installed extension.";
+            return;
+          }
+          btn.disabled = true;
+          try {
+            chrome.runtime.sendMessage(form.dataset.extension, {type: "octo_pair_digest_v2"}, function (reply) {
+              if (chrome.runtime.lastError || !reply || !/^[0-9a-f]{64}$/.test(reply.digest || "")) {
+                error.textContent = "No pending browser request. Start Connect OCTO again.";
+                btn.disabled = false;
+                return;
+              }
+              document.getElementById("octoCredentialDigest").value = reply.digest;
+              form.submit();
+            });
+          } catch (e) {
+            error.textContent = "Browser connector unavailable. Start again from the extension.";
+            btn.disabled = false;
+          }
+        });
+      })();
+      </script>
+      {% else %}
+      <div class="alert alert-warning">No eligible Meesho accounts. Upload an original order report for your account first.</div>
+      <a href="{% url 'octo_reports' %}" class="btn btn-primary">Order Reports</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

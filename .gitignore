@@ -70,3 +70,10 @@ htmlcov/
 
 # OCTO private marketplace reports
 /private_media/
+
+# OCTO private data protection
+/mbdb/*.sqlite3*
+/mbdb/*.db*
+
+# Celery scheduler runtime files
+/celerybeat-schedule*

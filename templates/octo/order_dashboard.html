@@ -1,0 +1,288 @@
+{% extends 'base/main.html' %}
+
+{% block content %}
+
+<div class="container-fluid px-4 py-3">
+
+    <div class="d-flex flex-wrap justify-content-between
+                align-items-center gap-3 mb-3">
+        <div>
+            <h2 class="mb-1">Order Dashboard</h2>
+            <p class="text-muted mb-0">
+                Marketplace orders and latest reported statuses
+            </p>
+        </div>
+
+        <div class="d-flex gap-2">
+            <a href="{% url 'octo_reports' %}"
+               class="btn btn-primary">
+                <i class="fas fa-upload me-1"></i>
+                Order Reports
+            </a>
+
+            <a href="{% url 'octo_orders' %}"
+               class="btn btn-outline-secondary">
+                View Orders
+            </a>
+        </div>
+    </div>
+
+    {% if filter_error %}
+    <div class="alert alert-danger">
+        {{ filter_error }}
+    </div>
+    {% endif %}
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <form method="get"
+                  class="row g-2 align-items-end">
+
+                <div class="col-xl col-md-4">
+                    <label class="form-label small">
+                        Company
+                    </label>
+                    <select name="company"
+                            class="form-select form-select-sm">
+                        <option value="">{% if is_octo_admin %}All Companies{% else %}My Company{% endif %}</option>
+                        {% for row in company_options %}
+                        <option value="{{ row.seller_id }}"
+                        {% if selected_company == row.seller_id|stringformat:"s" %}
+                        selected
+                        {% endif %}>
+                            {{ row.seller__company|default:row.seller_id }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-xl col-md-4">
+                    <label class="form-label small">
+                        Marketplace
+                    </label>
+                    <select name="marketplace"
+                            class="form-select form-select-sm">
+                        <option value="">All Marketplaces</option>
+                        {% for marketplace in marketplace_options %}
+                        <option value="{{ marketplace }}"
+                        {% if selected_marketplace == marketplace %}
+                        selected
+                        {% endif %}>
+                            {{ marketplace }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-xl col-md-4">
+                    <label class="form-label small">
+                        Seller Account
+                    </label>
+                    <select name="account"
+                            class="form-select form-select-sm">
+                        <option value="">All Accounts</option>
+                        {% for account in account_options %}
+                        <option value="{{ account.id }}"
+                        {% if selected_account == account.id|stringformat:"s" %}
+                        selected
+                        {% endif %}>
+                            {{ account.marketplace }} -
+                            {{ account.account_name|default:account.seller_account_id }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-xl col-md-4">
+                    <label class="form-label small">
+                        From Date
+                    </label>
+                    <input type="date" name="date_from"
+                           value="{{ date_from }}"
+                           class="form-control form-control-sm">
+                </div>
+
+                <div class="col-xl col-md-4">
+                    <label class="form-label small">
+                        To Date
+                    </label>
+                    <input type="date" name="date_to"
+                           value="{{ date_to }}"
+                           class="form-control form-control-sm">
+                </div>
+
+                <div class="col-xl-auto col-md-4">
+                    <button class="btn btn-primary btn-sm">
+                        Apply
+                    </button>
+                    <a href="{% url 'octo_dashboard' %}"
+                       class="btn btn-outline-secondary btn-sm">
+                        Reset
+                    </a>
+                </div>
+
+            </form>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-3">
+
+        <div class="col-md-6">
+            <div class="card h-100">
+                <div class="card-body">
+                    <div class="text-muted small">
+                        Total Orders
+                    </div>
+                    <h2 class="mb-0">{{ total_orders }}</h2>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="card h-100">
+                <div class="card-body">
+                    <div class="text-muted small">
+                        Total Ordered Units
+                    </div>
+                    <h2 class="mb-0">{{ total_units }}</h2>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <h6 class="mb-2">Order Status — Units &amp; Meesho Value</h6>
+
+    <div class="row g-2 mb-3">
+
+        {% for card in status_cards %}
+        <div class="{% if card.label == 'Customer Return' or card.label == 'Lost' or card.label == 'Unknown / Other' %}col-12 col-sm-4 {% else %}col-xl-2 col-md-4 col-6{% endif %}">
+            <div class="card h-100">
+                <div class="card-body p-3">
+                    <div class="text-muted small">
+                        {{ card.label }}
+                    </div>
+                    <h4 class="mb-0">{{ card.units }}</h4>
+                        {% if card.value_available %}
+                        <div class="small fw-semibold text-muted mt-1 text-nowrap">
+                            ₹{{ card.reported_value|floatformat:"2g" }}
+                            {% if card.value_partial %}<span class="text-warning-emphasis" title="Only eligible Meesho order lines included">(Partial)</span>{% endif %}
+                        </div>
+                        {% elif card.value_missing %}
+                        <div class="small text-muted mt-1">Value unavailable</div>
+                        {% endif %}
+
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+
+    </div>
+
+    {% include "octo/order_analytics.html" %}
+    <div class="card mb-3">
+        <div class="card-header bg-transparent">
+            <strong>Marketplace Summary</strong>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Marketplace</th>
+                        <th class="text-end">Orders</th>
+                        <th class="text-end">Units</th>
+                        <th class="text-end">Delivered</th>
+                        <th class="text-end">Cancelled</th>
+                        <th class="text-end">RTO</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for row in marketplace_summary %}
+                    <tr>
+                        <td>
+                            {{ row.marketplace_account__marketplace }}
+                        </td>
+                        <td class="text-end">
+                            {{ row.order_count }}
+                        </td>
+                        <td class="text-end">
+                            {{ row.units|default_if_none:0 }}
+                        </td>
+                        <td class="text-end text-success">{{ row.delivered }}</td>
+                        <td class="text-end text-danger">{{ row.cancelled }}</td>
+                        <td class="text-end">{{ row.rto }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6"
+                            class="text-center text-muted py-4">
+                            No orders available.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header bg-transparent
+                    d-flex justify-content-between">
+            <strong>Recent Order Reports</strong>
+            <a href="{% url 'octo_reports' %}"
+               class="small">
+                View All
+            </a>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Marketplace</th>
+                        <th>Company</th>
+                        <th>File</th>
+                        <th>Uploaded At</th>
+                        <th>Rows</th>
+                        <th>Storage Status</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for report in recent_reports %}
+                    <tr>
+                        <td>
+                            {{ report.marketplace_account.marketplace }}
+                        </td>
+                        <td>
+                            {{ report.marketplace_account.seller.company }}
+                        </td>
+                        <td>
+                            <a href="{% url 'octo_report_detail' report.id %}">
+                                {{ report.file_name|truncatechars:45 }}
+                            </a>
+                        </td>
+                        <td>
+                            {{ report.created_at|date:"d M Y H:i" }}
+                        </td>
+                        <td>{{ report.total_rows }}</td>
+                        <td>{{ report.get_status_display }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="6"
+                            class="text-center text-muted py-4">
+                            No order reports uploaded.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+{% endblock %}
