@@ -17,8 +17,8 @@ MEESHO_ORDER_PATTERN = re.compile(
     r"(?P<period_start>\d{4}-\d{2}-\d{2})_"
     r"(?P<period_end>\d{4}-\d{2}-\d{2})_"
     r"(?P<report_date>\d{4}-\d{2}-\d{2})_"
-    r"(?P<first_time>\d{2}_\d{2})-"
-    r"(?P<second_time>\d{2}_\d{2})_"
+    r"(?P<first_time>\d{1,2}_\d{1,2})-"
+    r"(?P<second_time>\d{1,2}_\d{1,2})_"
     r"(?P<reference>\d+)\.csv$",
     re.IGNORECASE,
 )
@@ -103,7 +103,7 @@ def auto_report_version(marketplace, filename):
     if marketplace == "MEESHO":
         pattern = (
             r"Orders_(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})_"
-            r"(\d{4}-\d{2}-\d{2})_(\d{2})_(\d{2})-(\d{2})_(\d{2})_"
+            r"(\d{4}-\d{2}-\d{2})_(\d{1,2})_(\d{1,2})-(\d{1,2})_(\d{1,2})_"
             r"\d+(?: *\(\d+\))*\.(?:csv|xlsx|xls)"
         )
         m = re.fullmatch(pattern, name, re.I)
@@ -145,8 +145,8 @@ def get_meesho_report_time_window(filename):
         r"Orders_(\d{4}-\d{2}-\d{2})_"
         r"(\d{4}-\d{2}-\d{2})_"
         r"(\d{4}-\d{2}-\d{2})_"
-        r"(\d{2})_(\d{2})-"
-        r"(\d{2})_(\d{2})_"
+        r"(\d{1,2})_(\d{1,2})-"
+        r"(\d{1,2})_(\d{1,2})_"
         r"(\d+)(?: *\(\d+\))*\.csv"
     )
 
