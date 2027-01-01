@@ -47,19 +47,23 @@ def format_report_timestamp(value):
     ).strftime("%d %b %Y, %I:%M:%S %p IST")
 
 
-def get_latest_order_report(account_id):
+def get_latest_order_report(account_id, period_start=None, period_end=None):
     """Return the latest dated, successfully stored order report."""
 
-    return (
-        MarketplaceImportBatch.objects.filter(
-            marketplace_account_id=account_id,
-            report_type="orders",
-            status="completed",
-            report_generated_at__isnull=False,
-        )
-        .order_by("-report_generated_at", "-pk")
-        .first()
+    from django.db.models import Q
+
+    reports = MarketplaceImportBatch.objects.filter(
+        marketplace_account_id=account_id,
+        report_type="orders",
+        status="completed",
+        report_generated_at__isnull=False,
     )
+    if period_start is not None and period_end is not None:
+        reports = reports.filter(
+            Q(period_start__isnull=True) | Q(period_end__isnull=True)
+            | Q(period_start__lte=period_end, period_end__gte=period_start)
+        )
+    return reports.order_by("-report_generated_at", "-pk").first()
 
 
 def validate_order_report_version(
@@ -67,6 +71,8 @@ def validate_order_report_version(
     report_generated_at,
     *,
     meesho_filename=None,
+    period_start=None,
+    period_end=None,
 ):
     """Validate an incoming report against its account history.
 
@@ -93,7 +99,12 @@ def validate_order_report_version(
             "uploading another report."
         )
 
-    latest = get_latest_order_report(account_id)
+    if period_start is not None and period_end is not None:
+        if period_start > period_end:
+            raise ReportVersionError("Invalid report period.")
+        latest = get_latest_order_report(account_id, period_start, period_end)
+    else:
+        latest = get_latest_order_report(account_id)
 
     if meesho_filename is not None:
         from main.services.octo_intraday_version import (
@@ -104,6 +115,8 @@ def validate_order_report_version(
             assessment = assess_meesho_report_version(
                 account_id=account_id,
                 filename=meesho_filename,
+                **({"period_aware": True} if period_start is not None
+                   and period_end is not None else {}),
             )
         except ValueError as exc:
             raise ReportVersionError(str(exc)) from exc

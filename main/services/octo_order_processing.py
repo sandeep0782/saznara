@@ -564,6 +564,11 @@ def process_order_reports(account_id, batch_ids, processed_by):
                     f"Report #{batch.pk} has an unknown version."
                 )
 
+            latest = get_latest_order_report(
+                account.pk, batch.period_start, batch.period_end
+            )
+            if latest is None:
+                raise OrderProcessingError("No valid order report version is available.")
             if batch.pk != latest.pk:
                 raise OrderProcessingError(
                     f"Report #{batch.pk} is not the latest "

@@ -591,6 +591,22 @@ def import_marketplace_report(
             "A version source requires a report timestamp."
         )
 
+    if enforce_report_version and report_version_source == "filename":
+        from main.services.octo_report_timestamp import auto_report_version
+        from datetime import date
+        import re
+        try:
+            expected = auto_report_version(marketplace_account.marketplace, filename)
+            dates = re.findall(r"\d{4}-\d{2}-\d{2}", filename)
+            if len(dates) != 3 or expected != report_generated_at:
+                raise ValueError("Report version does not match filename.")
+            start, end = map(date.fromisoformat, dates[:2] if marketplace_account.marketplace == "MEESHO" else dates[-2:])
+            if (period_start is not None and period_start != start) or (period_end is not None and period_end != end):
+                raise ValueError("Report period does not match filename.")
+            period_start, period_end = start, end
+        except ValueError as exc:
+            raise RawImportError(str(exc)) from exc
+
     account_id = marketplace_account.pk
 
     duplicate_filter = {
@@ -663,6 +679,8 @@ def import_marketplace_report(
                         validate_order_report_version(
                             account_id=account_id,
                             report_generated_at=report_generated_at,
+                            period_start=period_start,
+                            period_end=period_end,
                             meesho_filename=(
                                 filename
                                 if account.marketplace == "MEESHO"

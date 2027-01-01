@@ -90,7 +90,7 @@ def inspect_archived_report(
     if unknown_versions:
         return "HISTORICAL_VERSION_REVIEW_REQUIRED"
 
-    latest = get_latest_order_report(account.pk)
+    latest = get_latest_order_report(account.pk, batch.period_start, batch.period_end)
 
     if latest is None:
         return "LATEST_REPORT_NOT_AVAILABLE"

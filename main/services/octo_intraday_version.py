@@ -8,7 +8,7 @@ from main.services.octo_report_timestamp import (
 )
 
 
-def assess_meesho_report_version(*, account_id, filename):
+def assess_meesho_report_version(*, account_id, filename, period_aware=False):
 
     incoming = get_meesho_report_time_window(filename)
 
@@ -29,10 +29,12 @@ def assess_meesho_report_version(*, account_id, filename):
                 batch.file_name
             )
 
-            comparison = compare_meesho_report_windows(
-                incoming,
-                existing,
-            )
+            comparison = compare_meesho_report_windows(incoming, existing)
+            if period_aware and (
+                incoming["period_end"] < existing["period_start"]
+                or incoming["period_start"] > existing["period_end"]
+            ):
+                continue
 
         except ValueError:
             comparison = "review_required"
